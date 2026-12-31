@@ -46,7 +46,6 @@ import {
   cell_key,
   world_to_grid,
   type BuildingRotation,
-  type StoredFarmItemId,
   type WorldGrid,
 } from "./world_grid";
 
@@ -68,9 +67,6 @@ export interface InspectedBuildingSummary {
   readonly height: number;
   readonly storage_bonus: number;
   readonly storage_kind: BuildingStorageKind;
-  readonly stored_item: StoredFarmItemId | null;
-  readonly locked_crop: CropId | null;
-  readonly stored_amount: number;
   readonly storage_capacity: number;
   readonly worker_slots: number;
   readonly vehicle_slots: number;
@@ -164,8 +160,6 @@ export class InteractionController {
   private drag_origin: { gx: number; gz: number } | null = null;
   private toast: string | null = null;
   private toast_timer = 0;
-  private deposit_cooldown = 0;
-  private wrong_silo_cooldown = 0;
   private terrain_full_dirty = false;
   private terrain_surface_dirty = false;
   private zones_dirty = false;
@@ -354,9 +348,6 @@ export class InteractionController {
       height: inst.height,
       storage_bonus: silo_def ? silo_def.storage_bonus : def.storage_bonus,
       storage_kind: def.storage_kind,
-      stored_item: inst.stored_item,
-      locked_crop: inst.locked_crop,
-      stored_amount: inst.stored_amount,
       storage_capacity: inst.storage_capacity,
       worker_slots: def.worker_slots,
       vehicle_slots: def.vehicle_slots,
@@ -436,19 +427,6 @@ export class InteractionController {
     this.selected_crop = crop_id;
     this.seed_menu_open = false;
     this.notify_ui();
-  }
-
-  select_seed_from_shop(crop_id: CropId): void {
-    const req = CROP_CATALOG[crop_id].unlock_level;
-    if (this.world_grid.get_level() < req) {
-      this.sfx.play_error();
-      this.show_toast(`${CROP_CATALOG[crop_id].name} requer Nível ${req}`);
-      return;
-    }
-    this.selected_crop = crop_id;
-    this.set_mode("play");
-    this.set_farm_tool("plant");
-    this.show_toast(`${CROP_CATALOG[crop_id].name} selecionado para semear`);
   }
 
   activate_demolish_mode(): void {
@@ -624,22 +602,6 @@ export class InteractionController {
     if (!sum) return;
     this.farming.set_zone_auto_fertilize(zone_id, !sum.auto_fertilize);
     this.notify_ui();
-  }
-
-  set_silo_locked_crop(instance_id: string, crop_id: CropId | null): void {
-    const res = this.world_grid.set_silo_locked_crop(instance_id, crop_id);
-    if (res.ok) {
-      this.sfx.play_road_placed();
-      this.show_toast(
-        crop_id
-          ? `Silo reservado para ${CROP_CATALOG[crop_id].name}`
-          : "Silo em modo Automático"
-      );
-      this.notify_ui();
-    } else {
-      this.sfx.play_error();
-      this.show_toast(res.reason ?? "Não foi possível alterar filtro do Silo");
-    }
   }
 
   upgrade_silo_from_ui(): void {
@@ -853,7 +815,7 @@ export class InteractionController {
   private compute_buildings_sig(): string {
     let sig = "";
     for (const b of this.world_grid.get_placed_buildings()) {
-      sig += `${b.instance_id}:${b.origin_x},${b.origin_z}:${b.rotation}:${b.stored_item ?? ""}:${b.stored_amount};`;
+      sig += `${b.instance_id}:${b.origin_x},${b.origin_z}:${b.rotation}:${b.level};`;
     }
     return sig;
   }
@@ -877,8 +839,6 @@ export class InteractionController {
       if (this.inspected_zone_id || this.inspected_building_id) this.notify_ui();
     }
 
-    if (this.deposit_cooldown > 0) this.deposit_cooldown -= dt;
-    if (this.wrong_silo_cooldown > 0) this.wrong_silo_cooldown -= dt;
     if (this.toast_timer > 0) {
       this.toast_timer -= dt;
       if (this.toast_timer <= 0) {

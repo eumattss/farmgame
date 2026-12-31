@@ -25,7 +25,13 @@ describe("Silo Principal Único (4×4) com Upgrades Nv. 1 -> Nv. 5 & Armazenamen
       DEFAULT_GAME_CONFIG.base_storage_capacity
     );
 
-    // Colheita respeita limite global preservando planta madura quando cheio.
+    // Cria lavoura + irrigador em (-3, 0) e colhe respeitando limite global.
+    while (grid.get_cell(-3, 0)?.occupant?.kind === "obstacle") {
+      grid.hit_obstacle(-3, 0);
+    }
+    expect(grid.plow_rect(-3, 0, -3, 0).ok).toBe(true);
+    farming.rebuild_zones();
+    expect(farming.apply_field_upgrade_rect(-3, 0, -3, 0, "sprinkler_1").ok).toBe(true);
     farming.perform_tile_action(-3, 0, "prepare");
     farming.perform_tile_action(-3, 0, "plant", "lettuce");
     farming.tick(95);

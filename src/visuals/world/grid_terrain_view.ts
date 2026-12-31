@@ -296,7 +296,7 @@ export class GridTerrainView {
       const fill_ratio =
         b.storage_capacity > 0 ? global_ratio : 0;
       const model = create_storage_building_model(b.building_id, {
-        stored_item: b.stored_item ?? (global_ratio > 0 ? "wheat" : null),
+        stored_item: global_ratio > 0 ? "wheat" : null,
         fill_ratio,
         level: b.level,
       });

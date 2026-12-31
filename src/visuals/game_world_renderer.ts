@@ -71,11 +71,18 @@ export class GameWorldRenderer {
       240
     );
 
+    const is_mobile_gpu =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(pointer: coarse)").matches ||
+        window.innerWidth <= 900);
+
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !is_mobile_gpu,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, is_mobile_gpu ? 1.25 : 1.5)
+    );
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -83,7 +90,7 @@ export class GameWorldRenderer {
     this.renderer.toneMappingExposure = 1.06;
     container.appendChild(this.renderer.domElement);
 
-    this.lighting = new StylizedLighting(this.scene);
+    this.lighting = new StylizedLighting(this.scene, is_mobile_gpu);
     this.environment = new FarmEnvironment(this.scene, world_grid, farming_system);
     this.player_mesh = new PlayerMesh(this.player_juice);
     this.scene.add(this.player_mesh.root);

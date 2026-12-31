@@ -40,6 +40,7 @@ import { RadialActionWheel } from "./RadialActionWheel";
 import { RoadsideStallModal } from "./RoadsideStallModal";
 import { StorageModal } from "./StorageModal";
 import { VehicleRadialWheel } from "./VehicleRadialWheel";
+import { VirtualJoystick } from "./VirtualJoystick";
 import { WorkersModal } from "./WorkersModal";
 import "./hud.css";
 
@@ -59,6 +60,7 @@ interface HudOverlayProps {
     wz: number
   ) => { x: number; y: number; visible: boolean };
   readonly get_player_world_pos?: () => { x: number; z: number };
+  readonly on_virtual_move?: (x: number, z: number, sprint: boolean) => void;
 }
 
 function format_clock(hour: number, minute: number): string {
@@ -93,8 +95,16 @@ export function HudOverlay({
   on_dev_test_farm,
   project_world_to_screen,
   get_player_world_pos,
+  on_virtual_move,
 }: HudOverlayProps) {
   const [dev_open, set_dev_open] = useState<boolean>(false);
+  const [is_touch_device, set_is_touch_device] = useState<boolean>(() =>
+    typeof window !== "undefined"
+      ? window.matchMedia?.("(pointer: coarse)").matches ||
+        "ontouchstart" in window
+      : false
+  );
+  const [is_fullscreen, set_is_fullscreen] = useState<boolean>(false);
   const [money_pulse, set_money_pulse] = useState<number>(0);
   const [xp_pulse, set_xp_pulse] = useState<number>(0);
   const [money, set_money] = useState<number>(() => context.game_state.get_money());
@@ -150,7 +160,17 @@ export function HudOverlay({
         set_show_fps((prev) => !prev);
       }
     };
+    const on_pointer_down = (event: PointerEvent) => {
+      if (event.pointerType === "touch") {
+        set_is_touch_device(true);
+      }
+    };
+    const on_fullscreen_change = () => {
+      set_is_fullscreen(Boolean(document.fullscreenElement));
+    };
     window.addEventListener("keydown", on_key_down);
+    window.addEventListener("pointerdown", on_pointer_down, { passive: true });
+    document.addEventListener("fullscreenchange", on_fullscreen_change);
     return () => {
       off_money();
       off_xp();
@@ -163,6 +183,8 @@ export function HudOverlay({
       off_time();
       off_ui();
       window.removeEventListener("keydown", on_key_down);
+      window.removeEventListener("pointerdown", on_pointer_down);
+      document.removeEventListener("fullscreenchange", on_fullscreen_change);
     };
   }, [context, interaction, task_system, worker_system, vehicle_system]);
 
@@ -349,6 +371,23 @@ export function HudOverlay({
               </button>
             ))}
           </div>
+          {is_touch_device && typeof document.documentElement.requestFullscreen === "function" && (
+            <button
+              type="button"
+              className={`hud-fullscreen-btn ${is_fullscreen ? "is-active" : ""}`}
+              title={is_fullscreen ? "Sair da tela cheia" : "Tela cheia"}
+              aria-label="Alternar tela cheia"
+              onClick={() => {
+                if (document.fullscreenElement) {
+                  void document.exitFullscreen().catch(() => {});
+                } else {
+                  void document.documentElement.requestFullscreen().catch(() => {});
+                }
+              }}
+            >
+              {is_fullscreen ? "⤢" : "⛶"}
+            </button>
+          )}
         </div>
 
         {import.meta.env.DEV && (
@@ -480,13 +519,29 @@ export function HudOverlay({
 
       {ui.toast && <div className="hud-toast">{ui.toast}</div>}
 
-      {/* Micro-tarefas rotativas discretas no canto esquerdo */}
+      {/* Micro-tarefas / Guia inicial no canto esquerdo */}
       {ui.mode === "play" && (
         <MicroTasksWidget
           tasks={active_tasks}
           on_claim={(task_id) => task_system.claim_task(task_id)}
         />
       )}
+
+      {/* Joystick virtual analógico no canto inferior esquerdo (apenas em telas touch) */}
+      {is_touch_device &&
+        on_virtual_move &&
+        ui.mode === "play" &&
+        !ui.stall_modal_open &&
+        !ui.status_modal_open &&
+        !ui.workers_modal_open &&
+        !ui.storage_modal_open &&
+        !selected_plot &&
+        !ui.pending_demolish && (
+          <VirtualJoystick
+            driving={active_vehicle !== null}
+            on_move={on_virtual_move}
+          />
+        )}
 
       {/* Painel interativo ancorado em 3D sobre o Campo (Botão Direito) */}
       {inspected_zone && ui.mode === "play" && !selected_plot && (

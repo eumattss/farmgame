@@ -1,0 +1,9 @@
+{
+  "name": "Game Fazenda 3D",
+  "short_name": "Fazenda 3D",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#6da947",
+  "theme_color": "#3f8f45",
+  "start_url": "/"
+}

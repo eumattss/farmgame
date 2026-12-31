@@ -13,11 +13,12 @@ describe("WorldGrid (28 Lotes 16x16 em grade 7x4, Estrada Sul e Lavoura 5x5)", (
     expect(grid.is_roadside_stall_at(0, 14)).toBe(true);
     expect(grid.get_roadside_stall_center()).toEqual({ x: 0, z: 15 });
 
+    // Lote inicial nasce 100% gramado natural (sem lavoura pronta; guiado pelas missões).
     let initial_farmland = 0;
     for (const cell of grid.get_all_cells()) {
       if (cell.surface === "farmland_raw") initial_farmland += 1;
     }
-    expect(initial_farmland).toBe(25);
+    expect(initial_farmland).toBe(0);
     expect(grid.is_tile_unlocked(0, -7)).toBe(true);
 
     // Estrada principal horizontal no sul (z = 9..12).

@@ -16,7 +16,6 @@ import {
   type WorldGrid,
 } from "../world/world_grid";
 import {
-  find_compatible_silo,
   find_farmhand_field_task,
   get_worker_rest_point,
 } from "./worker_targets";
@@ -24,7 +23,6 @@ import {
 export type WorkerFsmState =
   | "idle"
   | "moving_to_field"
-  | "moving_to_silo"
   | "waiting_storage"
   | "resting";
 
@@ -397,35 +395,6 @@ export class WorkerSystem {
     dt: number,
     reserved_tiles: Set<string>
   ): void {
-    if (w.state === "moving_to_silo" && w.carry_item) {
-      const arrived = this.move_toward_target(w, dt, 0.55);
-      if (arrived && w.action_timer <= 0 && w.target_building_id) {
-        const res = this.world_grid.deposit_into_silo(
-          w.target_building_id,
-          w.carry_item,
-          w.carry_amount
-        );
-        if (res.deposited > 0) {
-          w.carry_amount -= res.deposited;
-          if (w.carry_amount <= 0) {
-            w.carry_amount = 0;
-            w.carry_item = null;
-          }
-          w.action_timer = 0.35;
-          w.swing_seq += 1;
-          this.event_bus.emit("worker_action", {
-            worker_id: w.id,
-            action: "deliver",
-            gx: Math.floor(w.target_x),
-            gz: Math.floor(w.target_z),
-          });
-        }
-        w.target_building_id = null;
-        w.state = "idle";
-      }
-      return;
-    }
-
     if (w.state === "moving_to_field" && w.target_action) {
       const arrived = this.move_toward_target(w, dt, 0.35);
       if (arrived && w.action_timer <= 0) {
@@ -442,17 +411,9 @@ export class WorkerSystem {
       return;
     }
 
-    const carry_crop = w.carry_item;
-    if (carry_crop && w.carry_amount >= w.carry_capacity) {
-      this.assign_silo_delivery(w, carry_crop);
-      return;
-    }
-
     const task = find_farmhand_field_task(
       w.x,
       w.z,
-      carry_crop,
-      w.carry_capacity - w.carry_amount,
       w.auto_plant,
       w.assigned_zone_id,
       this.world_grid,
@@ -482,31 +443,8 @@ export class WorkerSystem {
       return;
     }
 
-    if (carry_crop && w.carry_amount > 0) {
-      this.assign_silo_delivery(w, carry_crop);
-      return;
-    }
-
     w.rethink_timer = 0.6;
     this.send_to_rest(w, index, dt);
-  }
-
-  private assign_silo_delivery(w: InternalWorker, crop_id: CropId): void {
-    const silo = find_compatible_silo(this.world_grid, crop_id, w.x, w.z);
-    if (silo) {
-      w.state = "moving_to_silo";
-      w.target_x = silo.x;
-      w.target_z = silo.z;
-      w.target_building_id = silo.instance.instance_id;
-      w.active_tool = null;
-      w.status_label = `Levando ${w.carry_amount} ${CROP_CATALOG[crop_id].name}`;
-    } else {
-      w.state = "waiting_storage";
-      w.is_moving = false;
-      w.active_tool = null;
-      w.rethink_timer = 1.0;
-      w.status_label = `Aguardando Silo p/ ${CROP_CATALOG[crop_id].name}`;
-    }
   }
 
   private execute_farmhand_tile(w: InternalWorker): void {

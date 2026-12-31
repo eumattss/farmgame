@@ -56,6 +56,11 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
@@ -332,42 +337,6 @@ body,
   text-shadow: 0 2px 5px rgba(16, 24, 10, 0.8), 0 0 10px rgba(16, 24, 10, 0.34);
 }
 
-.hud-icon-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-/* Nível & XP (clicável para Status da Fazenda) */
-.hud-level-btn {
-  cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-
-.hud-level-btn:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-
-.hud-level-btn.is-active {
-  border-color: var(--green);
-  background: var(--green-soft);
-}
-
-.hud-level-tag {
-  padding: 3px 8px;
-  border-radius: var(--hud-radius-sm);
-  background: var(--green);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .hud-xp-bar {
   width: 72px;
   height: 6px;
@@ -383,61 +352,12 @@ body,
   transition: width 0.26s ease;
 }
 
-.hud-xp-value {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Relógio & Velocidade (segmented control limpo) */
-.hud-day-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
 .hud-clock {
   font-size: 14.5px;
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   min-width: 42px;
-}
-
-.hud-speed-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  margin-left: 4px;
-  border-radius: 9px;
-  background: rgba(88, 66, 42, 0.08);
-}
-
-.hud-speed-btn {
-  min-width: 26px;
-  height: 24px;
-  padding: 0 6px;
-  border-radius: 7px;
-  border: none;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-.hud-speed-btn:hover {
-  background: rgba(255, 255, 255, 0.7);
-  color: var(--ink);
-}
-
-.hud-speed-btn.is-active {
-  background: var(--green);
-  color: #ffffff;
-  box-shadow: 0 1px 3px rgba(24, 34, 16, 0.2);
 }
 
 /* Barra compacta DEV discreta para testes rápidos */
@@ -513,65 +433,9 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
-.hud-storage-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 58px;
-}
-
-.hud-storage-stack strong {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.hud-mini-bar {
-  width: 100%;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(88, 66, 42, 0.16);
-  overflow: hidden;
-}
-
-.hud-mini-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--green);
-  transition: width 0.2s ease;
-}
-
-.hud-storage-pill.is-near-full .hud-mini-fill {
-  background: var(--amber);
-}
-
-.hud-storage-pill.is-near-full strong {
-  color: var(--amber);
-}
-
-.hud-storage-pill.is-full {
-  border-color: rgba(200, 68, 54, 0.65);
-}
-
-.hud-storage-pill.is-full .hud-mini-fill {
-  background: var(--danger);
-}
-
-.hud-storage-pill.is-full strong {
-  color: var(--danger);
-}
-
 .hud-bill-icon {
   display: block;
   flex-shrink: 0;
-}
-
-.hud-money-value {
-  font-size: 15.5px;
-  font-weight: 700;
-  color: #1f6436;
-  font-variant-numeric: tabular-nums;
 }
 
 .hud-pill.is-pulsing {
@@ -969,12 +833,6 @@ body,
   gap: 4px;
 }
 
-.shop-card-head-right {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .shop-tag {
   padding: 2px 7px;
   border-radius: 6px;
@@ -987,16 +845,6 @@ body,
 .shop-tag.is-upgrade {
   background: var(--xp-soft);
   color: var(--xp-blue);
-}
-
-.shop-truck-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 20px;
-  border-radius: 6px;
-  background: #e5effd;
 }
 
 .shop-key {
@@ -1378,12 +1226,6 @@ body,
   transform: scale(0.96);
 }
 
-.hud-corner-btn.is-danger-active {
-  background: var(--danger);
-  border-color: var(--danger-dark);
-  color: #ffffff;
-}
-
 .hud-corner-btn.is-sell-active {
   background: var(--green);
   border-color: var(--green-dark);
@@ -1697,11 +1539,6 @@ body,
   color: var(--green-dark);
 }
 
-.radial-hub-status-btn.is-tank-full strong,
-.radial-hub-status-btn.is-tank-full small {
-  color: var(--amber);
-}
-
 .radial-hub-seed-btn.is-open,
 .radial-hub-seed-btn:hover,
 .radial-hub-status-btn:hover {
@@ -1822,11 +1659,18 @@ body,
 
 .task-title {
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.task-hint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.25;
 }
 
 .task-count {
@@ -2076,12 +1920,6 @@ body,
   border-color: var(--green);
 }
 
-.workers-hire-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
-}
-
 .worker-hire-card {
   padding: 8px 10px;
   border-radius: var(--hud-radius-md);
@@ -2204,11 +2042,6 @@ body,
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-}
-
-.worker-crop-pills {
-  display: inline-flex;
-  gap: 4px;
 }
 
 .worker-mini-btn {
@@ -2439,20 +2272,6 @@ body,
   }
 }
 
-.hud-storage-btn {
-  cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
-}
-
-.hud-storage-btn:hover {
-  background: var(--surface-hover);
-}
-
-.hud-storage-btn.is-active {
-  border-color: var(--green-dark);
-  background: var(--green-soft);
-}
-
 .shop-top-strip {
   width: 100%;
   display: flex;
@@ -2614,24 +2433,6 @@ body,
   flex-wrap: wrap;
 }
 
-.storage-carry-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 11px;
-  border-radius: var(--hud-radius-md);
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-
-.storage-carry-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink-muted);
-}
-
 .storage-carry-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2642,88 +2443,6 @@ body,
   font-size: 11.5px;
   font-weight: 500;
   color: var(--ink-muted);
-}
-
-.storage-silo-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 240px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.storage-silo-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--hud-radius-md);
-  background: #ffffff;
-  border: 1px solid var(--border);
-}
-
-.storage-silo-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
-  background: var(--surface-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.storage-silo-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.storage-silo-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.storage-silo-head strong {
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.storage-silo-meta {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-muted);
-}
-
-.storage-silo-qty {
-  margin-left: auto;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-
-.storage-silo-bar {
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(88, 66, 42, 0.14);
-  overflow: hidden;
-}
-
-.storage-silo-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.2s ease;
-}
-
-.storage-silo-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
 
 /* ================= PROMPT [E] E BARRA DE DIREÇÃO DE VEÍCULO ================= */
@@ -2791,10 +2510,215 @@ body,
   color: var(--green-dark);
 }
 
-.vehicle-impl-pills {
+/* ================= CONTROLES MOBILE (JOYSTICK VIRTUAL + TELA CHEIA + RESPONSIVO) ================= */
+.hud-fullscreen-btn {
+  width: 28px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(253, 249, 240, 0.45);
+  background: rgba(22, 28, 16, 0.45);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding-left: 10px;
-  border-left: 1px solid var(--border);
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-fullscreen-btn.is-active {
+  background: var(--green);
+  border-color: var(--green-dark);
+}
+
+.virtual-joystick {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  z-index: 14;
+}
+
+.virtual-joystick-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(22, 28, 16, 0.32);
+  border: 2px solid rgba(253, 249, 240, 0.65);
+  box-shadow: 0 4px 14px rgba(14, 22, 10, 0.28);
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.virtual-joystick.is-active .virtual-joystick-ring {
+  background: rgba(22, 28, 16, 0.44);
+  border-color: rgba(253, 249, 240, 0.9);
+}
+
+.virtual-joystick.is-driving .virtual-joystick-ring {
+  border-color: rgba(250, 204, 21, 0.8);
+}
+
+.virtual-joystick-knob {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(252, 249, 242, 0.92);
+  border: 2.5px solid var(--green);
+  box-shadow: 0 3px 10px rgba(14, 22, 10, 0.34);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.virtual-joystick.is-active .virtual-joystick-knob {
+  background: var(--green);
+  border-color: #ffffff;
+}
+
+/* Responsividade Mobile (celulares em pé e deitados + safe areas) */
+@media (max-width: 900px), (max-height: 540px) {
+  :root {
+    --hud-edge: 10px;
+    --hud-gap: 6px;
+    --hud-bar-h: 36px;
+  }
+
+  .hud-overlay {
+    padding: max(10px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+
+  .hud-group-left,
+  .hud-group-right {
+    gap: 10px;
+  }
+
+  .hud-level-circle {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+
+  .hud-xp-bar-fat {
+    width: 96px;
+    height: 16px;
+  }
+
+  .hud-day-clean {
+    font-size: 11px;
+  }
+
+  .hud-clock-time {
+    font-size: 14px;
+    min-width: 40px;
+  }
+
+  .hud-money-clean-value {
+    font-size: 16px;
+  }
+
+  .hud-money-clean .hud-bill-icon {
+    width: 24px;
+    height: 16px;
+  }
+
+  .tasks-dock {
+    left: max(10px, env(safe-area-inset-left));
+    top: calc(max(10px, env(safe-area-inset-top)) + 40px);
+  }
+
+  .tasks-toggle-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .tasks-cards-stack {
+    width: 200px;
+  }
+
+  .hud-corner-actions {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .radial-wheel-wrap {
+    transform: translateX(-50%) scale(0.86);
+    transform-origin: bottom center;
+    bottom: env(safe-area-inset-bottom);
+  }
+
+  .virtual-joystick {
+    width: 98px;
+    height: 98px;
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .virtual-joystick-knob {
+    width: 42px;
+    height: 42px;
+  }
+
+  .shop-shell {
+    width: calc(100vw - 20px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .shop-panel {
+    height: min(232px, 56vh);
+    padding: 8px 10px 10px;
+  }
+
+  .shop-card {
+    flex: 0 0 138px;
+    width: 138px;
+    height: 168px;
+    padding: 7px;
+  }
+
+  .shop-card-visual {
+    height: 54px;
+  }
+
+  .stall-modal,
+  .storage-modal,
+  .workers-modal {
+    width: calc(100vw - 20px);
+    max-height: 76vh;
+    overflow-y: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .stall-cards-row {
+    grid-template-columns: repeat(4, minmax(118px, 1fr));
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .storage-crops-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hud-dialog-row {
+    min-width: 0;
+    width: calc(100vw - 24px);
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .vehicle-enter-prompt {
+    bottom: 112px;
+  }
 }

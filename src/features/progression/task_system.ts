@@ -5,6 +5,7 @@ import {
   FARM_TITLES,
   MICRO_TASK_CATALOG,
   type MicroTaskDef,
+  type TaskKind,
 } from "../../data/progression/tasks_catalog";
 import { compute_land_deed_cost } from "../../data/world_grid_config";
 import type { VehicleSystem } from "../vehicles/vehicle_system";
@@ -39,12 +40,14 @@ export interface FarmStatusSnapshot {
 const MAX_ACTIVE_TASKS = 3;
 
 /**
- * Gerencia 3 micro-tarefas rotativas ativas e calcula o Status / Patrimônio da Fazenda
- * (snapshot pronto para futuro placar competitivo).
+ * Gerencia a trilha guiada inicial (1 passo focado por vez) seguida de até 3 micro-tarefas
+ * intermediárias rotativas, acumulando progresso retroativo para nunca travar o jogador.
  */
 export class TaskSystem {
   private readonly active: ActiveMicroTask[] = [];
   private readonly claimed_ids = new Set<string>();
+  private readonly cumulative_counts = new Map<TaskKind, number>();
+  private readonly built_counts = new Map<PlaceableBuildingId, number>();
   private completed_tasks_count = 0;
   private total_sales_revenue = 0;
   private readonly listeners = new Set<() => void>();
@@ -59,21 +62,36 @@ export class TaskSystem {
     this.refill_tasks();
 
     this.unsubs.push(
+      this.event_bus.on("farmland_created", ({ count }) => {
+        this.record_and_advance("create_farmland", count);
+      }),
+      this.event_bus.on("sprinkler_installed", ({ count }) => {
+        this.record_and_advance("install_sprinklers", count);
+      }),
+      this.event_bus.on("soil_prepared", () => {
+        this.record_and_advance("prepare_soil", 1);
+      }),
+      this.event_bus.on("crop_planted", () => {
+        this.record_and_advance("plant_crops", 1);
+      }),
       this.event_bus.on("crop_harvested", ({ yield_amount }) => {
-        this.advance("harvest_units", yield_amount);
+        this.record_and_advance("harvest_units", yield_amount);
       }),
       this.event_bus.on("obstacle_cleared", () => {
-        this.advance("clear_obstacles", 1);
+        this.record_and_advance("clear_obstacles", 1);
       }),
       this.event_bus.on("sale_completed", ({ revenue }) => {
         this.total_sales_revenue += revenue;
-        this.advance("earn_sales", revenue);
+        this.record_and_advance("complete_sales", 1);
+        this.record_and_advance("earn_sales", revenue);
       }),
       this.event_bus.on("building_placed", ({ building_id }) => {
-        this.advance("place_building", 1, building_id as PlaceableBuildingId);
+        const bid = building_id as PlaceableBuildingId;
+        this.built_counts.set(bid, (this.built_counts.get(bid) ?? 0) + 1);
+        this.advance("place_building", 1, bid);
       }),
       this.event_bus.on("land_plot_unlocked", () => {
-        this.advance("unlock_plots", 1);
+        this.record_and_advance("unlock_plots", 1);
       }),
       this.event_bus.on("level_up", () => {
         this.refill_tasks();
@@ -85,6 +103,10 @@ export class TaskSystem {
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  is_in_guide_phase(): boolean {
+    return this.active.some((t) => t.def.is_guide);
   }
 
   get_active_tasks(): readonly ActiveMicroTask[] {
@@ -127,7 +149,7 @@ export class TaskSystem {
   get_farm_status(): FarmStatusSnapshot {
     const cash = this.game_state.get_money();
     const unlocked_plots = this.game_state.get_unlocked_plot_count();
-    let land_value = 2200; // Hectare inicial
+    let land_value = 2200;
     for (let i = 1; i < unlocked_plots; i += 1) {
       land_value += compute_land_deed_cost(i);
     }
@@ -173,8 +195,16 @@ export class TaskSystem {
     };
   }
 
+  private record_and_advance(kind: TaskKind, delta: number): void {
+    this.cumulative_counts.set(
+      kind,
+      (this.cumulative_counts.get(kind) ?? 0) + delta
+    );
+    this.advance(kind, delta);
+  }
+
   private advance(
-    kind: MicroTaskDef["kind"],
+    kind: TaskKind,
     delta: number,
     building_id?: PlaceableBuildingId
   ): void {
@@ -195,10 +225,41 @@ export class TaskSystem {
     if (changed) this.notify();
   }
 
+  private compute_retroactive_progress(def: MicroTaskDef): number {
+    if (!def.is_guide) return 0;
+    if (def.kind === "place_building" && def.building_filter) {
+      let sum = 0;
+      for (const bid of def.building_filter) {
+        sum += this.built_counts.get(bid) ?? 0;
+      }
+      return Math.min(def.target, sum);
+    }
+    return Math.min(def.target, this.cumulative_counts.get(def.kind) ?? 0);
+  }
+
   private refill_tasks(): void {
     const level = this.game_state.get_level();
     const active_ids = new Set(this.active.map((t) => t.def.id));
+
+    // Enquanto houver passos pendentes do Guia Inicial, mostra estritamente 1 passo focado por vez!
+    const next_guide = MICRO_TASK_CATALOG.find(
+      (def) => def.is_guide && !this.claimed_ids.has(def.id)
+    );
+    if (next_guide) {
+      if (!active_ids.has(next_guide.id) && this.active.length === 0) {
+        const initial_prog = this.compute_retroactive_progress(next_guide);
+        this.active.push({
+          def: next_guide,
+          progress: initial_prog,
+          completed: initial_prog >= next_guide.target,
+        });
+      }
+      return;
+    }
+
+    // Guia concluído -> libera até 3 missões intermediárias rotativas.
     for (const def of MICRO_TASK_CATALOG) {
+      if (def.is_guide) continue;
       if (this.active.length >= MAX_ACTIVE_TASKS) break;
       if (this.claimed_ids.has(def.id) || active_ids.has(def.id)) continue;
       if (def.min_level > level) continue;

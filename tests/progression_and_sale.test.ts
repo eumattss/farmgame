@@ -22,6 +22,11 @@ describe("XP Progression, Level Unlocks & Roadside Stall Sale", () => {
     });
 
     // No Nível 1, Milho (Nv. 2) está bloqueado para plantio.
+    while (grid.get_cell(-3, 0)?.occupant?.kind === "obstacle") {
+      grid.hit_obstacle(-3, 0);
+    }
+    expect(grid.plow_rect(-3, 0, -3, 0).ok).toBe(true);
+    farming.rebuild_zones();
     farming.perform_tile_action(-3, 0, "prepare");
     const locked_corn = farming.perform_tile_action(-3, 0, "plant", "corn");
     expect(locked_corn.action).toBe("none");

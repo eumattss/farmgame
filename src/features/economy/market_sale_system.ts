@@ -22,14 +22,14 @@ export interface AvailableStockInfo {
 }
 
 /**
- * Simulação pura de venda pelo HUD (4 culturas agrícolas),
- * com destaque moderado (+15%) rotativo a cada 7 dias.
+ * Simulação pura de venda no Silo da Cooperativa (4 culturas agrícolas em `un`),
+ * lendo do armazenamento global unificado com destaque rotativo (+15%) a cada 7 dias.
  */
 export class MarketSaleSystem {
   constructor(
     private readonly event_bus: EventBus,
     private readonly game_state: GameState,
-    private readonly world_grid?: WorldGrid
+    _world_grid?: WorldGrid
   ) {}
 
   get_featured_crop(): CropId {
@@ -49,12 +49,11 @@ export class MarketSaleSystem {
   }
 
   get_available_stock(crop_id: CropId): AvailableStockInfo {
-    const in_carry = this.game_state.get_item_amount(crop_id);
-    const in_silos = this.world_grid?.get_silo_stored_amount(crop_id) ?? 0;
+    const total = this.game_state.get_item_amount(crop_id);
     return {
-      total: in_carry + in_silos,
-      in_silos,
-      in_carry,
+      total,
+      in_silos: 0,
+      in_carry: total,
     };
   }
 
@@ -72,13 +71,7 @@ export class MarketSaleSystem {
       return { sold_units: 0, revenue: 0, xp_gained: 0 };
     }
 
-    let left = to_sell;
-    if (this.world_grid && stock.in_silos > 0) {
-      left -= this.world_grid.withdraw_from_silos(crop_id, left);
-    }
-    if (left > 0) {
-      this.game_state.remove_item(crop_id, left);
-    }
+    this.game_state.remove_item(crop_id, to_sell);
 
     const unit_price = this.get_effective_sell_price(crop_id);
     const revenue = to_sell * unit_price;

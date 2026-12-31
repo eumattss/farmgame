@@ -5,6 +5,9 @@ import type { MoveInput } from "./player_kinematics";
  */
 export class KeyboardInput {
   private readonly pressed = new Set<string>();
+  private virtual_move_x = 0;
+  private virtual_move_z = 0;
+  private virtual_sprint = false;
   private pending_zoom_steps = 0;
   private pending_action = false;
   private pending_toggle_build = false;
@@ -61,12 +64,25 @@ export class KeyboardInput {
 
     this.on_blur = () => {
       this.pressed.clear();
+      this.virtual_move_x = 0;
+      this.virtual_move_z = 0;
+      this.virtual_sprint = false;
     };
 
     window.addEventListener("keydown", this.on_key_down);
     window.addEventListener("keyup", this.on_key_up);
     window.addEventListener("blur", this.on_blur);
     this.target_element.addEventListener("wheel", this.on_wheel, { passive: true });
+  }
+
+  set_virtual_move(x: number, z: number, sprint: boolean): void {
+    this.virtual_move_x = Math.max(-1, Math.min(1, x));
+    this.virtual_move_z = Math.max(-1, Math.min(1, z));
+    this.virtual_sprint = sprint;
+  }
+
+  add_zoom_steps(delta: number): void {
+    this.pending_zoom_steps += delta;
   }
 
   read_move_input(): MoveInput {
@@ -76,8 +92,19 @@ export class KeyboardInput {
     if (this.pressed.has("KeyD") || this.pressed.has("ArrowRight")) x += 1;
     if (this.pressed.has("KeyW") || this.pressed.has("ArrowUp")) z -= 1;
     if (this.pressed.has("KeyS") || this.pressed.has("ArrowDown")) z += 1;
+
+    if (x === 0 && z === 0 && (this.virtual_move_x !== 0 || this.virtual_move_z !== 0)) {
+      return {
+        x: this.virtual_move_x,
+        z: this.virtual_move_z,
+        sprint: this.virtual_sprint,
+      };
+    }
+
     const sprint =
-      this.pressed.has("ShiftLeft") || this.pressed.has("ShiftRight");
+      this.pressed.has("ShiftLeft") ||
+      this.pressed.has("ShiftRight") ||
+      this.virtual_sprint;
     return { x, z, sprint };
   }
 

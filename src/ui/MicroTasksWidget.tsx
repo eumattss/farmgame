@@ -8,11 +8,13 @@ interface MicroTasksWidgetProps {
 }
 
 /**
- * Tarefas limpas: um ícone discreto no canto esquerdo que, ao clicar,
- * abre blocos individuais separados para cada missão ativa.
+ * Tarefas limpas: inicia aberto durante o guia inicial (1 passo com dica curta)
+ * para orientar novos jogadores; pode ser recolhido/expandido no ícone a qualquer momento.
  */
 export function MicroTasksWidget({ tasks, on_claim }: MicroTasksWidgetProps) {
-  const [open, set_open] = useState(false);
+  const [open, set_open] = useState<boolean>(() =>
+    tasks.some((t) => t.def.is_guide)
+  );
 
   if (tasks.length === 0) return null;
   const ready_count = tasks.filter((t) => t.completed).length;
@@ -25,7 +27,7 @@ export function MicroTasksWidget({ tasks, on_claim }: MicroTasksWidgetProps) {
           ready_count > 0 ? "has-ready" : ""
         }`}
         onClick={() => set_open((v) => !v)}
-        title={open ? "Fechar tarefas" : "Abrir tarefas"}
+        title={open ? "Recolher tarefas" : "Abrir tarefas"}
         aria-label="Tarefas"
         aria-expanded={open}
       >
@@ -55,6 +57,9 @@ export function MicroTasksWidget({ tasks, on_claim }: MicroTasksWidgetProps) {
                     {task.progress}/{task.def.target}
                   </span>
                 </div>
+                {task.def.hint && !task.completed && (
+                  <p className="task-hint">{task.def.hint}</p>
+                )}
                 {task.completed ? (
                   <button
                     type="button"

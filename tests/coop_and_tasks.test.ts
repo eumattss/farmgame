@@ -53,35 +53,81 @@ describe("Infrastructure Buildings (Galpões, Garagem 7×5), Pathfinder & TaskSy
     ctx.dispose();
   });
 
-  it("TaskSystem progride via EventBus, paga recompensa no resgate e calcula Patrimônio/Status", () => {
+  it("TaskSystem guia o início passo a passo (lavoura -> irrigadores -> ... -> venda) e libera missões intermediárias", () => {
     const ctx = create_game_context();
     const grid = new WorldGrid(ctx.event_bus, ctx.game_state);
     const tasks = new TaskSystem(ctx.event_bus, ctx.game_state, grid);
 
+    // 1. Trilha guiada inicia com 1 passo focado: criar lavoura (9 m²).
     const initial_tasks = tasks.get_active_tasks();
-    expect(initial_tasks.length).toBe(3);
+    expect(initial_tasks.length).toBe(1);
+    expect(initial_tasks[0]!.def.id).toBe("guide_farmland");
+    expect(tasks.is_in_guide_phase()).toBe(true);
 
+    ctx.event_bus.emit("farmland_created", { count: 9 });
+    expect(tasks.get_active_tasks()[0]!.completed).toBe(true);
+    const money_before = ctx.game_state.get_money();
+    const claim = tasks.claim_task("guide_farmland");
+    expect(claim.ok).toBe(true);
+    expect(ctx.game_state.get_money()).toBe(
+      money_before + initial_tasks[0]!.def.reward_money
+    );
+
+    // 2. Próximo passo automático: instalar irrigadores -> arar -> plantar -> limpar -> silo -> colher -> vender.
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_sprinklers");
+    ctx.event_bus.emit("sprinkler_installed", { count: 9 });
+    expect(tasks.claim_task("guide_sprinklers").ok).toBe(true);
+
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_prepare");
+    for (let i = 0; i < 9; i += 1) ctx.event_bus.emit("soil_prepared", { gx: i, gz: 0 });
+    expect(tasks.claim_task("guide_prepare").ok).toBe(true);
+
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_plant");
+    for (let i = 0; i < 9; i += 1) {
+      ctx.event_bus.emit("crop_planted", { grid_x: i, grid_z: 0, crop_id: "lettuce" });
+    }
+    expect(tasks.claim_task("guide_plant").ok).toBe(true);
+
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_clear");
+    for (let i = 0; i < 3; i += 1) {
+      ctx.event_bus.emit("obstacle_cleared", {
+        gx: i,
+        gz: 0,
+        obstacle_id: "bush",
+        reward_item: "",
+        reward_amount: 0,
+      });
+    }
+    expect(tasks.claim_task("guide_clear").ok).toBe(true);
+
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_silo");
+    ctx.event_bus.emit("building_placed", { grid_x: 3, grid_z: -4, building_id: "silo" });
+    expect(tasks.claim_task("guide_silo").ok).toBe(true);
+
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_harvest");
     ctx.event_bus.emit("crop_harvested", {
       grid_x: 0,
       grid_z: 0,
       crop_id: "lettuce",
-      yield_amount: 8,
+      yield_amount: 6,
     });
-    const first_task = tasks
-      .get_active_tasks()
-      .find((t) => t.def.id === "harvest_8")!;
-    expect(first_task.completed).toBe(true);
+    expect(tasks.claim_task("guide_harvest").ok).toBe(true);
 
-    const money_before = ctx.game_state.get_money();
-    const claim = tasks.claim_task("harvest_8");
-    expect(claim.ok).toBe(true);
-    expect(ctx.game_state.get_money()).toBe(
-      money_before + first_task.def.reward_money
-    );
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_sell");
+    ctx.event_bus.emit("sale_completed", {
+      market_id: "roadside_stall",
+      item_id: "lettuce",
+      quantity: 6,
+      revenue: 210,
+    });
+    expect(tasks.claim_task("guide_sell").ok).toBe(true);
 
+    // 3. Após concluir o guia, entram até 3 missões intermediárias simultâneas!
+    expect(tasks.is_in_guide_phase()).toBe(false);
     expect(tasks.get_active_tasks().length).toBe(3);
+
     const status = tasks.get_farm_status();
-    expect(status.completed_tasks).toBe(1);
+    expect(status.completed_tasks).toBe(8);
     expect(status.net_worth).toBeGreaterThan(ctx.game_state.get_money());
     expect(status.score).toBeGreaterThan(0);
 

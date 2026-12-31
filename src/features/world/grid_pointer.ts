@@ -9,8 +9,10 @@ export interface HoveredGridPoint {
 }
 
 /**
- * Converte posição do ponteiro do mouse em coordenadas (gx, gz) do grid,
- * suportando clique esquerdo, arraste e botão direito nativo.
+ * Converte posição do ponteiro (mouse e touch) em coordenadas (gx, gz) do grid:
+ * - Mouse: clique esquerdo, arraste e botão direito nativo.
+ * - Mobile / Touch: toque simples, arraste 1 dedo, pinça de 2 dedos (zoom)
+ *   e segurar 1 dedo ~420ms (equivale ao botão direito para abrir Pin 3D).
  */
 export class GridPointer {
   private readonly raycaster = new THREE.Raycaster();
@@ -26,24 +28,114 @@ export class GridPointer {
   private screen_x = 0;
   private screen_y = 0;
 
+  // Rastreamento multi-touch (pinça de zoom + long-press como botão direito).
+  private readonly active_touches = new Map<number, { x: number; y: number }>();
+  private primary_pointer_id: number | null = null;
+  private touch_start_x = 0;
+  private touch_start_y = 0;
+  private is_pinching = false;
+  private last_pinch_dist = 0;
+  private long_press_timer: ReturnType<typeof setTimeout> | null = null;
+
   private readonly on_move: (e: PointerEvent) => void;
   private readonly on_down: (e: PointerEvent) => void;
   private readonly on_up: (e: PointerEvent) => void;
   private readonly on_leave: () => void;
   private readonly on_context_menu: (e: MouseEvent) => void;
 
-  constructor(private readonly dom_element: HTMLElement) {
-    this.on_move = (e) => {
+  constructor(
+    private readonly dom_element: HTMLElement,
+    private readonly on_pinch_zoom?: (delta_steps: number) => void
+  ) {
+    const update_coords = (client_x: number, client_y: number) => {
       const rect = this.dom_element.getBoundingClientRect();
-      this.screen_x = e.clientX;
-      this.screen_y = e.clientY;
-      this.ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.screen_x = client_x;
+      this.screen_y = client_y;
+      this.ndc.x = ((client_x - rect.left) / rect.width) * 2 - 1;
+      this.ndc.y = -((client_y - rect.top) / rect.height) * 2 + 1;
       this.has_pointer = true;
     };
 
+    const clear_long_press = () => {
+      if (this.long_press_timer !== null) {
+        clearTimeout(this.long_press_timer);
+        this.long_press_timer = null;
+      }
+    };
+
+    this.on_move = (e) => {
+      if (e.pointerType === "touch") {
+        if (this.active_touches.has(e.pointerId)) {
+          this.active_touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        // Pinça de 2 dedos -> zoom suave da câmera!
+        if (this.active_touches.size >= 2) {
+          clear_long_press();
+          this.mouse_down = false;
+          this.is_pinching = true;
+          const pts = Array.from(this.active_touches.values());
+          const d = Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y);
+          if (this.last_pinch_dist > 0 && this.on_pinch_zoom) {
+            const delta = (this.last_pinch_dist - d) * 0.016;
+            if (Math.abs(delta) > 0.01) {
+              this.on_pinch_zoom(delta);
+            }
+          }
+          this.last_pinch_dist = d;
+          return;
+        }
+
+        if (e.pointerId !== this.primary_pointer_id) return;
+        if (
+          Math.hypot(e.clientX - this.touch_start_x, e.clientY - this.touch_start_y) >
+          12
+        ) {
+          clear_long_press();
+        }
+      }
+
+      update_coords(e.clientX, e.clientY);
+    };
+
     this.on_down = (e) => {
-      this.on_move(e);
+      if (e.pointerType === "touch") {
+        this.active_touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.active_touches.size >= 2) {
+          clear_long_press();
+          this.mouse_down = false;
+          this.pending_click = false;
+          this.is_pinching = true;
+          const pts = Array.from(this.active_touches.values());
+          this.last_pinch_dist = Math.hypot(
+            pts[0]!.x - pts[1]!.x,
+            pts[0]!.y - pts[1]!.y
+          );
+          return;
+        }
+
+        this.primary_pointer_id = e.pointerId;
+        this.is_pinching = false;
+        this.touch_start_x = e.clientX;
+        this.touch_start_y = e.clientY;
+        update_coords(e.clientX, e.clientY);
+        this.mouse_down = true;
+        this.pending_click = true;
+
+        // Segurar o dedo ~420ms sem arrastar equivale ao botão direito (Pin 3D do Campo/Silo).
+        clear_long_press();
+        this.long_press_timer = setTimeout(() => {
+          this.long_press_timer = null;
+          if (!this.is_pinching && this.mouse_down) {
+            this.mouse_down = false;
+            this.pending_click = false;
+            this.pending_right_click = true;
+          }
+        }, 420);
+        return;
+      }
+
+      update_coords(e.clientX, e.clientY);
       if (e.button === 0) {
         this.mouse_down = true;
         this.pending_click = true;
@@ -53,6 +145,25 @@ export class GridPointer {
     };
 
     this.on_up = (e) => {
+      if (e.pointerType === "touch") {
+        this.active_touches.delete(e.pointerId);
+        if (this.active_touches.size < 2) {
+          this.last_pinch_dist = 0;
+        }
+        if (e.pointerId === this.primary_pointer_id) {
+          clear_long_press();
+          if (this.mouse_down && !this.is_pinching) {
+            this.pending_release = true;
+          }
+          this.mouse_down = false;
+          this.primary_pointer_id = null;
+        }
+        if (this.active_touches.size === 0) {
+          this.is_pinching = false;
+        }
+        return;
+      }
+
       if (e.button === 0 && this.mouse_down) {
         this.pending_release = true;
         this.mouse_down = false;
@@ -60,6 +171,7 @@ export class GridPointer {
     };
 
     this.on_leave = () => {
+      clear_long_press();
       this.has_pointer = false;
       this.mouse_down = false;
     };
@@ -72,6 +184,7 @@ export class GridPointer {
     this.dom_element.addEventListener("pointerdown", this.on_down);
     this.dom_element.addEventListener("contextmenu", this.on_context_menu);
     window.addEventListener("pointerup", this.on_up);
+    window.addEventListener("pointercancel", this.on_up);
     this.dom_element.addEventListener("pointerleave", this.on_leave);
   }
 
@@ -114,10 +227,15 @@ export class GridPointer {
   }
 
   dispose(): void {
+    if (this.long_press_timer !== null) {
+      clearTimeout(this.long_press_timer);
+      this.long_press_timer = null;
+    }
     this.dom_element.removeEventListener("pointermove", this.on_move);
     this.dom_element.removeEventListener("pointerdown", this.on_down);
     this.dom_element.removeEventListener("contextmenu", this.on_context_menu);
     window.removeEventListener("pointerup", this.on_up);
+    window.removeEventListener("pointercancel", this.on_up);
     this.dom_element.removeEventListener("pointerleave", this.on_leave);
   }
 }

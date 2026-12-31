@@ -1,13 +1,8 @@
 import type { GameState } from "../../core/game_state";
-import { BUILDING_CATALOG } from "../../data/buildings/building_catalog";
 import { CROP_CATALOG, type CropId } from "../../data/crops/crop_catalog";
 import { FIELD_UPGRADE_CATALOG } from "../../data/crops/field_upgrades_catalog";
 import type { FarmActionKind, FarmingSystem } from "../farming/farming_system";
-import {
-  cell_key,
-  type PlacedBuildingInstance,
-  type WorldGrid,
-} from "../world/world_grid";
+import { cell_key, type WorldGrid } from "../world/world_grid";
 
 export interface FieldTaskTarget {
   readonly action: FarmActionKind;
@@ -20,85 +15,6 @@ export interface FieldTaskTarget {
   readonly crop_id?: CropId;
 }
 
-export interface BuildingPoint {
-  readonly instance: PlacedBuildingInstance;
-  readonly x: number;
-  readonly z: number;
-}
-
-function is_dock_clear(
-  world_grid: WorldGrid,
-  px: number,
-  pz: number,
-  clearance: number
-): boolean {
-  const gx = Math.floor(px);
-  const gz = Math.floor(pz);
-  if (!world_grid.is_tile_unlocked(gx, gz)) return false;
-  if (world_grid.is_cell_blocked_for_movement(gx, gz)) return false;
-  for (const obs of world_grid.get_colliders_near(px, pz, 2)) {
-    if (Math.hypot(px - obs.x, pz - obs.z) < obs.radius + clearance) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Encontra um ponto de carga/descarga 100% livre de obstáculos ao redor do prédio
- * (testa Sul/Oeste/Leste/Norte com folga real para veículos, nunca entrando em vãos estreitos!).
- */
-function find_best_building_dock(
-  world_grid: WorldGrid,
-  b: PlacedBuildingInstance,
-  from_x: number,
-  from_z: number,
-  for_vehicle: boolean
-): BuildingPoint {
-  const cx = b.origin_x + b.width * 0.5;
-  const cz = b.origin_z + b.height * 0.5;
-  const margin = for_vehicle ? 2.05 : 0.95;
-  const clearance = for_vehicle ? 1.15 : 0.45;
-
-  const candidates: readonly { x: number; z: number; bias: number }[] = [
-    { x: cx, z: b.origin_z + b.height + margin, bias: -2.0 }, // Frente (+Z) preferida
-    { x: b.origin_x - margin, z: cz, bias: 0 }, // Oeste (-X)
-    { x: b.origin_x + b.width + margin, z: cz, bias: 0 }, // Leste (+X)
-    { x: cx, z: b.origin_z - margin, bias: 1.5 }, // Norte (-Z)
-  ];
-
-  let best_pt: BuildingPoint | null = null;
-  let best_score = Infinity;
-  for (const c of candidates) {
-    if (!is_dock_clear(world_grid, c.x, c.z, clearance)) continue;
-    const s = Math.hypot(c.x - from_x, c.z - from_z) + c.bias;
-    if (s < best_score) {
-      best_score = s;
-      best_pt = { instance: b, x: c.x, z: c.z };
-    }
-  }
-
-  // Fallback seguro (folga reduzida) caso o jogador tenha cercado o silo.
-  if (!best_pt) {
-    for (const c of candidates) {
-      if (!is_dock_clear(world_grid, c.x, c.z, 0.55)) continue;
-      const s = Math.hypot(c.x - from_x, c.z - from_z) + c.bias;
-      if (s < best_score) {
-        best_score = s;
-        best_pt = { instance: b, x: c.x, z: c.z };
-      }
-    }
-  }
-
-  return (
-    best_pt ?? {
-      instance: b,
-      x: cx,
-      z: b.origin_z + b.height + margin,
-    }
-  );
-}
-
 /**
  * Seleciona a tarefa de campo respeitando estritamente a FASE de cada Campo
  * (1 etapa por vez: Preparando -> Semeando -> Crescendo -> Pronto p/ Colher)
@@ -107,8 +23,6 @@ function find_best_building_dock(
 export function find_farmhand_field_task(
   wx: number,
   wz: number,
-  _carry_crop: CropId | null,
-  _free_carry: number,
   auto_plant: boolean,
   assigned_zone_id: string | null,
   world_grid: WorldGrid,
@@ -211,36 +125,6 @@ export function find_farmhand_field_task(
     }
   }
 
-  return best;
-}
-
-export function find_compatible_silo(
-  world_grid: WorldGrid,
-  crop_id: CropId,
-  from_x: number,
-  from_z: number,
-  for_vehicle = false
-): BuildingPoint | null {
-  let best: BuildingPoint | null = null;
-  let best_score = Infinity;
-
-  for (const b of world_grid.get_placed_buildings()) {
-    const def = BUILDING_CATALOG[b.building_id];
-    if (def.storage_kind !== "grain_silo") continue;
-    if (b.stored_amount >= b.storage_capacity) continue;
-    if (b.locked_crop !== null && b.locked_crop !== crop_id) continue;
-    if (b.stored_item !== null && b.stored_item !== crop_id) continue;
-
-    const pt = find_best_building_dock(world_grid, b, from_x, from_z, for_vehicle);
-    const dist = Math.hypot(pt.x - from_x, pt.z - from_z);
-    const lock_bias = b.locked_crop === crop_id ? -24 : 0;
-    const same_crop_bias = b.stored_item === crop_id ? -12 : 0;
-    const score = dist + lock_bias + same_crop_bias;
-    if (score < best_score) {
-      best_score = score;
-      best = pt;
-    }
-  }
   return best;
 }
 

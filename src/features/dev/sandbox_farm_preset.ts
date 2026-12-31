@@ -69,10 +69,12 @@ export function setup_dev_test_farm(
   world_grid.upgrade_silo();
   world_grid.upgrade_silo();
 
-  // 2 Campos Grandes (10×10 no Norte com cabeceira confortável e 10×10 no Leste).
+  // Cria um campo 5×5 central + 2 Campos Grandes (10×10 no Norte e 10×10 no Leste).
+  world_grid.plow_rect(-3, -3, 1, 1);
   world_grid.plow_rect(-5, -20, 4, -11);
   world_grid.plow_rect(11, -5, 20, 4);
   farming.rebuild_zones();
+  farming.apply_field_upgrade_rect(-3, -3, 1, 1, "sprinkler_1");
 
   const north_zone = farming.get_zone_at(0, -16);
   if (north_zone) {

@@ -72,7 +72,9 @@ const world_renderer = new GameWorldRenderer(
   vehicle_system
 );
 const input = new KeyboardInput(canvas_container);
-const pointer = new GridPointer(world_renderer.get_dom_element());
+const pointer = new GridPointer(world_renderer.get_dom_element(), (delta) =>
+  input.add_zoom_steps(delta)
+);
 const sfx = new SfxPlayer();
 const interaction = new InteractionController(
   context.event_bus,
@@ -137,6 +139,7 @@ ui_root.render(
         world_renderer.project_world_to_screen(wx, wy, wz)
       }
       get_player_world_pos={() => ({ x: player_state.x, z: player_state.z })}
+      on_virtual_move={(x, z, sprint) => input.set_virtual_move(x, z, sprint)}
     />
   </StrictMode>
 );

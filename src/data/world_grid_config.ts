@@ -1,6 +1,6 @@
 /**
- * Catálogo de dados do Grid Lógico em escala ampla (54 lotes uniformes 16×16
- * em grade 9×6 acima da estrada principal horizontal no Sul + portão sul).
+ * Catálogo de dados do Grid Lógico em escala ampla (28 lotes uniformes 16×16
+ * em grade 7×4 acima da estrada principal horizontal no Sul + Rio Oeste com ponte).
  */
 export type ObstacleId = "tree_oak" | "tree_pine" | "rock" | "bush" | "stump";
 export type TileSurface = "grass" | "farmland_raw" | "farmland" | "main_road";
@@ -123,7 +123,7 @@ function build_plot_catalog(): readonly PlotDef[] {
         height: 16,
         cost: named?.cost ?? 120 + dist * 65,
         starts_unlocked: col === 0 && row === 0,
-        // Densidade balanceada para manter 75+ FPS mesmo com 54 lotes visíveis.
+        // Densidade balanceada para manter 60+ FPS em desktop e mobile.
         obstacle_density:
           col === 0 && row === 0 ? 0.04 : dist <= 2 ? 0.09 : 0.045,
       });
@@ -194,13 +194,3 @@ export const INITIAL_BUILDINGS: readonly BuildingFootprintDef[] = Object.freeze(
     height: 4,
   },
 ]);
-
-/**
- * Talhão inicial aberto de 5×5 (25 m²) centralizado no primeiro lote.
- */
-export const INITIAL_FARMLAND_RECT = Object.freeze({
-  min_x: -3,
-  max_x: 1,
-  min_z: -3,
-  max_z: 1,
-});

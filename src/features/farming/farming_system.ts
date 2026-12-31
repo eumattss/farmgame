@@ -9,7 +9,6 @@ import {
   FIELD_UPGRADE_CATALOG,
   type FieldUpgradeToolId,
 } from "../../data/crops/field_upgrades_catalog";
-import { INITIAL_FARMLAND_RECT } from "../../data/world_grid_config";
 import { cell_key, type WorldGrid } from "../world/world_grid";
 
 export type CropStage = 0 | 1 | 2 | 3;
@@ -109,23 +108,6 @@ export class FarmingSystem {
     private readonly game_state: GameState,
     private readonly world_grid: WorldGrid
   ) {
-    // O campo inicial 5×5 já nasce com irrigadores instalados para o jogador
-    // começar produzindo de imediato; campos novos exigem Irrigador da Loja.
-    for (
-      let gx = INITIAL_FARMLAND_RECT.min_x;
-      gx <= INITIAL_FARMLAND_RECT.max_x;
-      gx += 1
-    ) {
-      for (
-        let gz = INITIAL_FARMLAND_RECT.min_z;
-        gz <= INITIAL_FARMLAND_RECT.max_z;
-        gz += 1
-      ) {
-        if (is_field_surface(this.world_grid.get_cell(gx, gz)?.surface)) {
-          this.sprinklers.set(cell_key(gx, gz), { gx, gz, level: 1 });
-        }
-      }
-    }
     this.rebuild_zones();
   }
 
@@ -414,6 +396,7 @@ export class FarmingSystem {
       }
       if (this.world_grid.prepare_soil_tile(gx, gz)) {
         this.world_grid.notify_tiles_updated(gx, gz);
+        this.event_bus.emit("soil_prepared", { gx, gz });
         this.visual_version += 1;
         return { action: "prepare", gx, gz };
       }
@@ -723,6 +706,9 @@ export class FarmingSystem {
 
     if (applied > 0) {
       this.visual_version += 1;
+      if (tool_id === "sprinkler_1") {
+        this.event_bus.emit("sprinkler_installed", { count: applied });
+      }
     }
     return { ok: true, applied, total_cost: preview.total_cost };
   }

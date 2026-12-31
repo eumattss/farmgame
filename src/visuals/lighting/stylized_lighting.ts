@@ -21,7 +21,7 @@ export class StylizedLighting {
   private readonly working_sky = new THREE.Color();
   private readonly working_sun = new THREE.Color();
 
-  constructor(private readonly scene: THREE.Scene) {
+  constructor(private readonly scene: THREE.Scene, is_mobile_gpu = false) {
     this.scene.background = COLOR_SKY_MORNING.clone();
     this.scene.fog = new THREE.Fog(COLOR_SKY_MORNING.getHex(), 58, 132);
 
@@ -31,7 +31,8 @@ export class StylizedLighting {
     this.sun_light = new THREE.DirectionalLight(0xfff1d6, 1.65);
     this.sun_light.position.set(14, 24, 12);
     this.sun_light.castShadow = true;
-    this.sun_light.shadow.mapSize.set(1024, 1024);
+    const shadow_res = is_mobile_gpu ? 512 : 1024;
+    this.sun_light.shadow.mapSize.set(shadow_res, shadow_res);
     this.sun_light.shadow.bias = -0.0006;
     this.sun_light.shadow.normalBias = 0.04;
     this.sun_light.shadow.camera.near = 2;

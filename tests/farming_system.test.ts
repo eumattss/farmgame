@@ -10,9 +10,19 @@ describe("FarmingSystem (Bloco por Bloco 1x1 + Lavoura nasce não arada)", () =>
     const grid = new WorldGrid(ctx.event_bus, ctx.game_state);
     const farming = new FarmingSystem(ctx.event_bus, ctx.game_state, grid);
 
-    // Talhão inicial 5×5 nasce como farmland_raw (não arada).
+    // Lote inicial nasce 100% gramado; jogador cria a lavoura 5×5 que nasce como farmland_raw.
+    for (let gx = -3; gx <= 1; gx += 1) {
+      for (let gz = -3; gz <= 1; gz += 1) {
+        while (grid.get_cell(gx, gz)?.occupant?.kind === "obstacle") {
+          grid.hit_obstacle(gx, gz);
+        }
+      }
+    }
+    expect(grid.plow_rect(-3, -3, 1, 1).ok).toBe(true);
+    farming.rebuild_zones();
     expect(grid.get_cell(-3, 0)?.surface).toBe("farmland_raw");
     expect(farming.get_zone_at(-3, 0)?.raw_count).toBe(25);
+    expect(farming.apply_field_upgrade_rect(-3, 0, -3, 0, "sprinkler_1").ok).toBe(true);
 
     // Preparar sobre grama virgem fora do talhão NÃO cria nova lavoura.
     expect(farming.perform_tile_action(5, -6, "prepare").action).toBe("none");
@@ -37,7 +47,7 @@ describe("FarmingSystem (Bloco por Bloco 1x1 + Lavoura nasce não arada)", () =>
       start_money - CROP_CATALOG.lettuce.seed_cost
     );
 
-    // Campo inicial 5×5 já nasce com irrigador instalado, então Alface (90s) cresce automaticamente!
+    // Com irrigador instalado em (-3, 0), Alface (90s) cresce automaticamente!
     // 3. Adubar bloco (-3, 0) na roleta (3) aplica 2× rendimento.
     expect(farming.perform_tile_action(-3, 0, "fertilize").action).toBe("fertilize");
     farming.tick(95);
@@ -69,6 +79,7 @@ describe("FarmingSystem (Bloco por Bloco 1x1 + Lavoura nasce não arada)", () =>
     const ctx = create_game_context();
     ctx.game_state.add_xp(100, "unlock_corn");
     const grid = new WorldGrid(ctx.event_bus, ctx.game_state);
+    expect(grid.plow_rect(-3, -1, -2, 0).ok).toBe(true);
     expect(grid.plow_rect(4, 2, 5, 3).ok).toBe(true);
     expect(grid.get_cell(4, 2)?.surface).toBe("farmland_raw");
 

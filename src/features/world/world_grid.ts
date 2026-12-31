@@ -6,14 +6,13 @@ import {
   SILO_UPGRADE_LEVELS,
   type PlaceableBuildingId,
 } from "../../data/buildings/building_catalog";
-import { CROP_IDS, type CropId } from "../../data/crops/crop_catalog";
+import type { CropId } from "../../data/crops/crop_catalog";
 import { DEFAULT_GAME_CONFIG } from "../../data/game_config";
 import { OBSTACLE_XP_REWARDS } from "../../data/progression/progression_config";
 import {
   compute_land_deed_cost,
   FARMLAND_DEF,
   INITIAL_BUILDINGS,
-  INITIAL_FARMLAND_RECT,
   OBSTACLE_CATALOG,
   PLOT_CATALOG,
   WORLD_GRID_CONSTANTS,
@@ -49,9 +48,6 @@ export interface PlacedBuildingInstance {
   height: number;
   rotation: BuildingRotation;
   level: number;
-  stored_item: StoredFarmItemId | null;
-  locked_crop: CropId | null;
-  stored_amount: number;
   storage_capacity: number;
 }
 
@@ -208,15 +204,7 @@ export class WorldGrid {
       }
     }
 
-    // Talhão inicial aberto 8x8 (64 m²) nasce como terra não arada (pronta para 1 Preparar!).
-    for (let gx = INITIAL_FARMLAND_RECT.min_x; gx <= INITIAL_FARMLAND_RECT.max_x; gx += 1) {
-      for (let gz = INITIAL_FARMLAND_RECT.min_z; gz <= INITIAL_FARMLAND_RECT.max_z; gz += 1) {
-        const cell = this.get_cell(gx, gz);
-        if (cell && cell.occupant === null && cell.surface === "grass") {
-          cell.surface = "farmland_raw";
-        }
-      }
-    }
+    // Lote inicial começa 100% gramado natural (as missões guiam a criação da primeira lavoura).
   }
 
   private seed_natural_obstacles(): void {
@@ -302,29 +290,6 @@ export class WorldGrid {
       DEFAULT_GAME_CONFIG.base_storage_capacity +
       this.get_total_silo_capacity();
     this.game_state.set_storage_capacity(total);
-  }
-
-  get_silo_stored_amount(crop_id: CropId): number {
-    let total = 0;
-    for (const b of this.placed_buildings.values()) {
-      if (
-        BUILDING_CATALOG[b.building_id].storage_kind === "grain_silo" &&
-        b.stored_item === crop_id
-      ) {
-        total += b.stored_amount;
-      }
-    }
-    return total;
-  }
-
-  get_total_silo_stored(): number {
-    let total = 0;
-    for (const b of this.placed_buildings.values()) {
-      if (BUILDING_CATALOG[b.building_id].storage_kind === "grain_silo") {
-        total += b.stored_amount;
-      }
-    }
-    return total;
   }
 
   get_total_silo_capacity(): number {
@@ -465,147 +430,6 @@ export class WorldGrid {
     return total;
   }
 
-  deposit_into_silo(
-    instance_id: string,
-    crop_id: CropId,
-    amount: number
-  ): { deposited: number; wrong_crop?: CropId; full?: boolean } {
-    if (amount <= 0) return { deposited: 0 };
-    const inst = this.placed_buildings.get(instance_id);
-    if (
-      !inst ||
-      BUILDING_CATALOG[inst.building_id].storage_kind !== "grain_silo" ||
-      inst.storage_capacity <= 0
-    ) {
-      return { deposited: 0 };
-    }
-    if (
-      inst.locked_crop !== null &&
-      inst.locked_crop !== crop_id
-    ) {
-      return { deposited: 0, wrong_crop: inst.locked_crop };
-    }
-    if (inst.stored_item !== null && inst.stored_item !== crop_id) {
-      return { deposited: 0, wrong_crop: inst.stored_item };
-    }
-    const free = inst.storage_capacity - inst.stored_amount;
-    if (free <= 0) return { deposited: 0, full: true };
-    const deposited = Math.min(free, Math.floor(amount));
-    inst.stored_item = crop_id;
-    inst.stored_amount += deposited;
-    this.event_bus.emit("tile_updated", { gx: inst.origin_x, gz: inst.origin_z });
-    return { deposited };
-  }
-
-  /**
-   * Trava (ou libera com null) um Silo para aceitar exclusivamente uma cultura.
-   */
-  set_silo_locked_crop(instance_id: string, crop_id: CropId | null): ActionResult {
-    const inst = this.placed_buildings.get(instance_id);
-    if (!inst || BUILDING_CATALOG[inst.building_id].storage_kind !== "grain_silo") {
-      return { ok: false, reason: "Não é um Silo de grãos" };
-    }
-    if (
-      crop_id !== null &&
-      inst.stored_amount > 0 &&
-      inst.stored_item !== null &&
-      inst.stored_item !== crop_id
-    ) {
-      return {
-        ok: false,
-        reason: "Venda o conteúdo atual do Silo antes de trocar o filtro",
-      };
-    }
-    inst.locked_crop = crop_id;
-    this.event_bus.emit("tile_updated", { gx: inst.origin_x, gz: inst.origin_z });
-    return { ok: true };
-  }
-
-  withdraw_from_silos(crop_id: CropId, amount: number): number {
-    if (amount <= 0) return 0;
-    let remaining = Math.floor(amount);
-    let withdrawn = 0;
-    for (const inst of this.placed_buildings.values()) {
-      if (remaining <= 0) break;
-      if (
-        BUILDING_CATALOG[inst.building_id].storage_kind !== "grain_silo" ||
-        inst.stored_item !== crop_id ||
-        inst.stored_amount <= 0
-      ) {
-        continue;
-      }
-      const take = Math.min(inst.stored_amount, remaining);
-      inst.stored_amount -= take;
-      if (inst.stored_amount <= 0) {
-        inst.stored_amount = 0;
-        inst.stored_item = null;
-      }
-      remaining -= take;
-      withdrawn += take;
-      this.event_bus.emit("tile_updated", { gx: inst.origin_x, gz: inst.origin_z });
-    }
-    return withdrawn;
-  }
-
-  /**
-   * Descarrega automaticamente itens da Mochila do jogador para Silos (grãos) ou Armazém (ovos) próximos.
-   */
-  deposit_player_carry_near(
-    wx: number,
-    wz: number,
-    reach = 2.4
-  ): {
-    deposited: number;
-    item_id?: StoredFarmItemId;
-    crop_id?: CropId;
-    silo_name?: string;
-    silo_pos?: { x: number; z: number };
-    wrong_crop?: CropId;
-  } {
-    if (this.game_state.get_total_stored_items() === 0) {
-      return { deposited: 0 };
-    }
-
-    const nearby: { inst: PlacedBuildingInstance; dist: number; cx: number; cz: number }[] = [];
-    for (const inst of this.placed_buildings.values()) {
-      if (inst.storage_capacity <= 0) continue;
-      const cx = inst.origin_x + inst.width * 0.5;
-      const cz = inst.origin_z + inst.height * 0.5;
-      const dx = Math.max(0, Math.abs(wx - cx) - inst.width * 0.5);
-      const dz = Math.max(0, Math.abs(wz - cz) - inst.height * 0.5);
-      const dist = Math.hypot(dx, dz);
-      if (dist <= reach) {
-        nearby.push({ inst, dist, cx, cz });
-      }
-    }
-    if (nearby.length === 0) return { deposited: 0 };
-    nearby.sort((a, b) => a.dist - b.dist);
-
-    let last_wrong_crop: CropId | undefined;
-    for (const { inst, cx, cz } of nearby) {
-      const def = BUILDING_CATALOG[inst.building_id];
-      for (const cid of CROP_IDS) {
-        const carrying = this.game_state.get_item_amount(cid);
-        if (carrying <= 0) continue;
-        const res = this.deposit_into_silo(inst.instance_id, cid, carrying);
-        if (res.deposited > 0) {
-          this.game_state.remove_item(cid, res.deposited);
-          return {
-            deposited: res.deposited,
-            item_id: cid,
-            crop_id: cid,
-            silo_name: def.name,
-            silo_pos: { x: cx, z: cz },
-          };
-        }
-        if (res.wrong_crop) last_wrong_crop = res.wrong_crop;
-      }
-    }
-    return last_wrong_crop
-      ? { deposited: 0, wrong_crop: last_wrong_crop }
-      : { deposited: 0 };
-  }
-
   get_rotated_footprint(
     building_id: PlaceableBuildingId,
     rotation: BuildingRotation = 0
@@ -685,9 +509,6 @@ export class WorldGrid {
       height,
       rotation,
       level: 1,
-      stored_item: null,
-      locked_crop: null,
-      stored_amount: 0,
       storage_capacity: def.storage_bonus,
     };
     this.placed_buildings.set(instance_id, instance);
@@ -880,12 +701,6 @@ export class WorldGrid {
   can_demolish_building(instance_id: string): ActionResult {
     const inst = this.placed_buildings.get(instance_id);
     if (!inst) return { ok: false, reason: "Construção não encontrada" };
-    if (inst.stored_amount > 0) {
-      return {
-        ok: false,
-        reason: "Venda o conteúdo deste silo antes de demolir",
-      };
-    }
     const def = BUILDING_CATALOG[inst.building_id];
     if (def.storage_kind === "grain_silo" && inst.storage_capacity > 0) {
       const remaining_cap = Math.max(
@@ -1129,6 +944,9 @@ export class WorldGrid {
           cell.surface = "farmland_raw";
         }
       }
+    }
+    if (preview.valid_tiles > 0) {
+      this.event_bus.emit("farmland_created", { count: preview.valid_tiles });
     }
     this.event_bus.emit("tile_updated", { gx: preview.min_x, gz: preview.min_z });
     return { ok: true };

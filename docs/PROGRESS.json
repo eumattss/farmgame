@@ -1,142 +1,158 @@
 {
   "project": "Game Fazenda",
-  "current_phase": "phase_1_vertical_slice",
+  "current_phase": "phase_4_polish_and_expansion",
   "engine": "Web 3D (Three.js + TypeScript + Vite + React UI + Vitest)",
   "economy_tone": "hybrid_cozy_light_strategy",
   "milestones": [
     {
       "id": "M0.1",
       "phase": "phase_0_foundation",
-      "title": "Estrutura de pastas, regras (AGENTS.md) e documentação viva inicial",
+      "title": "Estrutura de pastas, regras (AGENTS.md) e documentação viva",
       "spec": null,
       "acceptance_criteria": [
-        "AGENTS.md enxuto criado na raiz do projeto",
-        "docs/GDD_CORE.md, docs/ARCHITECTURE.md e docs/PROGRESS.json criados",
+        "AGENTS.md enxuto (< 80 linhas) na raiz do projeto",
+        "docs/GDD_CORE.md, docs/ARCHITECTURE.md e docs/PROGRESS.json atualizados",
         "Template de mini-spec disponível em docs/specs/_TEMPLATE_SPEC.md",
-        "Diretórios de src/, assets/, tests/ e tools/ estruturados"
+        "Diretórios de src/, tests/ e tools/ estruturados"
       ],
       "passes": true
     },
     {
       "id": "M0.2",
       "phase": "phase_0_foundation",
-      "title": "Setup Web 3D (Vite, TS, Three.js, React, Vitest) e núcleos base (EventBus, GameState, TimeSystem)",
+      "title": "Setup Web 3D (Vite, TS strict, Three.js, React, Vitest) e núcleos base",
       "spec": "docs/specs/core_bootstrap.md",
       "acceptance_criteria": [
-        "Projeto Vite + TypeScript strict + Three.js + React + Vitest configurado",
-        "EventBus tipado, GameState e TimeSystem implementados em src/core/ sem acoplamento a DOM/Three",
-        "Entrada web inicial renderiza canvas Three.js base + HUD mínima React conectada via EventBus",
-        "npm run typecheck, npm run test e npm run build passam com zero erros"
+        "EventBus tipado, GameState e TimeSystem em src/core/ sem acoplamento a DOM/Three",
+        "Canvas Three.js + HUD React conectados via EventBus",
+        "npm run typecheck, npm run test e npm run build passando"
       ],
       "passes": true
     },
     {
       "id": "M1.1",
       "phase": "phase_1_vertical_slice",
-      "title": "Cena 3D top-down com iluminação Stylized PBR e personagem controlável",
+      "title": "Cena 3D top-down Stylized PBR, personagem controlável e terreno plano 7×4 com Rio Oeste",
       "spec": "docs/specs/player_and_camera.md",
       "acceptance_criteria": [
-        "Personagem se move em 3D top-down com curvas suaves de aceleração/desaceleração",
-        "Câmera segue suavemente com look-ahead e ângulo legível",
-        "Iluminação direcional quente + ambiente frio + rim light aplicados",
-        "Parâmetros de câmera e movimento expostos em Resource editável"
-      ],
-      "passes": true
-    },
-    {
-      "id": "M1.1B",
-      "phase": "phase_1_vertical_slice",
-      "title": "Fazenda cercada, Campos Produtivos 3x2, estradas contínuas, Modo Construção e HUD minimalista",
-      "spec": "docs/specs/world_grid_and_land.md",
-      "acceptance_criteria": [
-        "Economia limpa apenas em moedas (sem madeira/pedra) com testes Vitest passando",
-        "Cerca perimetral dinâmica envolve lotes comprados e expande ao comprar terreno",
-        "Modo Jogar sem grid nem seletor de tile, com interação direta [E] e destaque orgânico",
-        "Modo Construção (B) posiciona Campos Produtivos 3x2, estradas contínuas sem frestas e limpeza",
-        "HUD minimalista sem empilhamentos mantendo 60/75+ FPS"
+        "Personagem com cinemática suave, ferramentas 3D e câmera com look-ahead",
+        "Terreno plano y=0 (PlaneGeometry + polygonOffset), cerca externa e Rio Oeste com ponte",
+        "InstancedMesh com frustumCulled=false mantendo 60 FPS em desktop e mobile"
       ],
       "passes": true
     },
     {
       "id": "M1.2",
       "phase": "phase_1_vertical_slice",
-      "title": "Ciclo de cultivo (arar, plantar, regar, crescer, colher) data-driven",
+      "title": "Ciclo de cultivo data-driven (4 culturas, irrigador obrigatório, adubo 2× e roleta radial)",
       "spec": "docs/specs/farming_loop.md",
       "acceptance_criteria": [
-        "Pelo menos 2 culturas configuradas via Resource em src/data/crops/",
-        "Solo reage visualmente ao ser arado e regado",
-        "Crescimento roda em simulação desacoplada com testes unitários passando",
-        "Feedback tátil (squash & stretch, partículas, SFX) ativo ao plantar/regar/colher"
+        "4 culturas progressivas (Alface, Milho, Trigo, Soja) em unidade un com modelos 3D",
+        "Crescimento exige Irrigador Automático; Adubo Orgânico na roleta (3) dobra a colheita",
+        "Zonas de campo contíguas com fases explícitas e testes unitários passando"
       ],
       "passes": true
     },
     {
       "id": "M1.3",
       "phase": "phase_1_vertical_slice",
-      "title": "Inventário, economia básica e primeiro ponto de venda (Vertical Slice completo)",
+      "title": "Economia, XP/Níveis, Silo da Cooperativa com comboio de caminhões e Onboarding Guiado",
       "spec": "docs/specs/shop_progression_and_sale.md",
       "acceptance_criteria": [
-        "Colheita adiciona itens ao inventário via EventBus",
-        "Jogador vende produtos no primeiro ponto de venda e recebe dinheiro",
-        "Jogador compra sementes com o lucro fechando o loop jogável",
-        "HUD mínima exibe dinheiro, sementes e colheita sem acoplamento direto"
+        "Silo da Cooperativa ao sul da estrada vende colheitas e despacha caminhões animados",
+        "Destaque semanal rotativo (+15%) e progressão de XP/Níveis com orbes voadores no HUD",
+        "8 missões guiadas iniciais (sem lavoura pré-criada) + missões intermediárias rotativas"
       ],
       "passes": true
     },
     {
       "id": "M2.1",
       "phase": "phase_2_tycoon_and_markets",
-      "title": "Sistema de construção em grid e armazenamento (silo/celeiro)",
+      "title": "Loja horizontal, construção/rotação/movimentação em grid e Silo único evoluível (Nv. 1–5)",
       "spec": "docs/specs/movement_storage_and_silo.md",
       "acceptance_criteria": [
-        "Preview fantasma de construção com validação de colisão/grid",
-        "Construções definidas via BuildingData em src/data/buildings/",
-        "Silo/celeiro amplia capacidade de armazenamento"
+        "Loja em abas estilo pasta com scroll horizontal suave, modo Editar/Mover e Demolir",
+        "Armazenamento global unificado com Silo 4×4 evoluível do Nv. 1 (100) ao Nv. 5 (3.500)",
+        "5 modelos 3D distintos e upgrade disponível pela Loja, Modal de Estoque e Pin 3D"
       ],
       "passes": true
     },
     {
       "id": "M2.2",
       "phase": "phase_2_tycoon_and_markets",
-      "title": "Expansão de terreno (desbloqueio de novos lotes)",
-      "spec": "docs/specs/land_expansion.md",
+      "title": "Expansão de terreno por Título de Terra (28 lotes 7×4 progressivos)",
+      "spec": "docs/specs/world_grid_and_land.md",
       "acceptance_criteria": [
-        "Lotes adjacentes exibem custo de desbloqueio no mundo",
-        "Comprar lote libera área cultivável/construível com feedback visual"
+        "Títulos de Terra compráveis na Loja desbloqueiam lotes adjacentes com preço progressivo (1,28×)",
+        "Desbloqueio libera área cultivável/construível com celebração visual e SFX"
       ],
-      "passes": false
-    },
-    {
-      "id": "M2.3",
-      "phase": "phase_2_tycoon_and_markets",
-      "title": "Múltiplos locais de venda com demanda e preços distintos",
-      "spec": "docs/specs/multi_markets.md",
-      "acceptance_criteria": [
-        "Pelo menos 3 pontos de venda configurados via MarketData",
-        "Preços e demandas variam por local e por dia com testes unitários"
-      ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "M3.1",
       "phase": "phase_3_automation",
-      "title": "Empregados com FSM (plantar, regar, colher, transportar)",
-      "spec": "docs/specs/worker_ai.md",
+      "title": "Trabalhadores manuais com FSM + A* vinculados a Galpões (até 3×2)",
+      "spec": null,
       "acceptance_criteria": [
-        "Empregado contratável executa ciclo de tarefas automaticamente via FSM",
-        "Comportamento funciona sem travar quando não há tarefas disponíveis"
+        "Até 3 Galpões de Trabalhadores (2 vagas cada) com filtro por galpão e seleção de campo por dropdown",
+        "Trabalhadores respeitam fases do campo, pagam diária e alimentam o estoque global"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "M3.2",
       "phase": "phase_3_automation",
-      "title": "Máquinas agrícolas, irrigação automática e cadeia de processamento",
-      "spec": "docs/specs/machines_and_processing.md",
+      "title": "Frota exclusiva do jogador (Garagem, Golfe, Trator + Implementos Nv. 1→2, Colheitadeira Nv. 1→2)",
+      "spec": null,
       "acceptance_criteria": [
-        "Irrigador automático rega área definida por ciclo",
-        "Pelo menos 1 processador transforma cultura bruta em produto de maior valor",
-        "Pelo menos 1 máquina/veículo agrícola acelera operação de campo"
+        "Limite de 1 Garagem e 1 veículo de cada tipo com física de direção dependente da velocidade",
+        "Velocidade reduzida ao trabalhar e hitboxes exatas alinhadas à plataforma/implemento 3D",
+        "Upgrades Nv. 1→2 ampliam largura de trabalho de colheitadeira e implementos"
+      ],
+      "passes": true
+    },
+    {
+      "id": "M3.3",
+      "phase": "phase_3_automation",
+      "title": "Controles Mobile Touch, HUD responsivo e suporte PWA",
+      "spec": null,
+      "acceptance_criteria": [
+        "Joystick virtual analógico, pinça para zoom e toque longo (420 ms) como botão direito",
+        "Botão de tela cheia em touch, manifest.json PWA e auto-tuning GPU mobile"
+      ],
+      "passes": true
+    },
+    {
+      "id": "M4.1",
+      "phase": "phase_4_polish_and_expansion",
+      "title": "Persistência (Save/Load automático local + resetar fazenda)",
+      "spec": "docs/specs/save_load.md",
+      "acceptance_criteria": [
+        "Serialização versionada de GameState, WorldGrid, FarmingSystem, Workers, Vehicles e Tasks",
+        "Autosave periódico em localStorage sem travar frame + botão de novo jogo seguro",
+        "Testes unitários de round-trip (save -> load) passando no Vitest"
+      ],
+      "passes": false
+    },
+    {
+      "id": "M4.2",
+      "phase": "phase_4_polish_and_expansion",
+      "title": "Múltiplos locais de venda, contratos de safra e cadeia de processamento",
+      "spec": "docs/specs/multi_markets.md",
+      "acceptance_criteria": [
+        "Pelo menos 2 compradores adicionais / contratos temporários com preços dinâmicos",
+        "Pelo menos 1 estrutura processadora agregando valor a culturas colhidas"
+      ],
+      "passes": false
+    },
+    {
+      "id": "M4.3",
+      "phase": "phase_4_polish_and_expansion",
+      "title": "Ciclo visual dia/noite, clima leve e polimento de áudio ambiente",
+      "spec": null,
+      "acceptance_criteria": [
+        "Transição suave de iluminação solar conforme hora do dia sem prejudicar legibilidade",
+        "Camada opcional de áudio ambiente com botão mudo no HUD"
       ],
       "passes": false
     }

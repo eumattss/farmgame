@@ -57,7 +57,7 @@ describe("WorkerSystem — Trabalhadores por Galpão (até 3 casas · 2 por casa
     ctx.dispose();
   });
 
-  it("Peão Rural obedece Fases do Campo: não colhe antes de 100% pronto, respeita trava de Silo e entrega", () => {
+  it("Trabalhador obedece Fases do Campo: não colhe antes de 100% pronto e armazena no estoque global do Silo", () => {
     const ctx = create_game_context();
     const grid = new WorldGrid(ctx.event_bus, ctx.game_state);
     const farming = new FarmingSystem(ctx.event_bus, ctx.game_state, grid);
@@ -68,13 +68,12 @@ describe("WorkerSystem — Trabalhadores por Galpão (até 3 casas · 2 por casa
     clear_area(grid, 3, -2, 4, 4);
     expect(grid.place_building(2, -7, "farm_house").ok).toBe(true);
     expect(grid.place_building(3, -2, "silo").ok).toBe(true);
+    expect(grid.get_storage_status().capacity).toBe(100);
 
-    const bin = grid
-      .get_placed_buildings()
-      .find((b) => b.building_id === "silo")!;
-    expect(grid.set_silo_locked_crop(bin.instance_id, "corn").ok).toBe(true);
-    expect(grid.deposit_into_silo(bin.instance_id, "lettuce", 2).deposited).toBe(0);
-    expect(grid.set_silo_locked_crop(bin.instance_id, null).ok).toBe(true);
+    clear_area(grid, -3, -3, 4, 4);
+    expect(grid.plow_rect(-3, -3, -2, -3).ok).toBe(true);
+    farming.rebuild_zones();
+    expect(farming.apply_field_upgrade_rect(-3, -3, -2, -3, "sprinkler_1").ok).toBe(true);
 
     farming.perform_tile_action(-3, -3, "prepare");
     farming.perform_tile_action(-3, -3, "plant", "lettuce");

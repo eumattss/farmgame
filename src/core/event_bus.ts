@@ -11,6 +11,9 @@ export interface GameEventMap {
     crop_id: string;
     yield_amount: number;
   };
+  farmland_created: { count: number };
+  sprinkler_installed: { count: number };
+  soil_prepared: { gx: number; gz: number };
   building_placed: { grid_x: number; grid_z: number; building_id: string };
   land_plot_unlocked: { plot_id: string };
   sale_completed: {
