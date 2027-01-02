@@ -1,6 +1,11 @@
 import type { EventBus } from "../../core/event_bus";
 import type { GameState } from "../../core/game_state";
 import {
+  get_livestock_level_def,
+  get_livestock_total_invested,
+  is_livestock_building_id,
+} from "../../data/animals/livestock_catalog";
+import {
   BUILDING_CATALOG,
   get_silo_level_def,
   SILO_UPGRADE_LEVELS,
@@ -9,12 +14,14 @@ import {
 import type { CropId } from "../../data/crops/crop_catalog";
 import { DEFAULT_GAME_CONFIG } from "../../data/game_config";
 import { OBSTACLE_XP_REWARDS } from "../../data/progression/progression_config";
+import { get_unlock_requirement_label } from "../../data/progression/unlock_stages";
 import {
   compute_land_deed_cost,
   FARMLAND_DEF,
   INITIAL_BUILDINGS,
   OBSTACLE_CATALOG,
   PLOT_CATALOG,
+  STARTER_GUARD_CONFIG,
   WORLD_GRID_CONSTANTS,
   type BuildingFootprintDef,
   type ObstacleId,
@@ -385,8 +392,11 @@ export class WorldGrid {
       return { ok: false, reason: "Silo já está no nível máximo" };
     }
     const next_def = SILO_UPGRADE_LEVELS[silo.level]!;
-    if (this.game_state.get_level() < next_def.unlock_level) {
-      return { ok: false, reason: `Requer Nível ${next_def.unlock_level}` };
+    if (this.game_state.get_unlock_stage() < next_def.unlock_stage) {
+      return {
+        ok: false,
+        reason: get_unlock_requirement_label(next_def.unlock_stage),
+      };
     }
     if (this.game_state.get_money() < next_def.cost) {
       return {
@@ -399,6 +409,7 @@ export class WorldGrid {
     silo.level = next_def.level;
     silo.storage_capacity = next_def.storage_bonus;
     this.sync_storage_capacity();
+    this.event_bus.emit("silo_upgraded", { level: silo.level });
     this.event_bus.emit("building_placed", {
       grid_x: silo.origin_x,
       grid_z: silo.origin_z,
@@ -408,13 +419,43 @@ export class WorldGrid {
     return { ok: true };
   }
 
+  upgrade_livestock_building(
+    instance_id: string,
+    next_level: number,
+    cost: number
+  ): ActionResult {
+    const inst = this.placed_buildings.get(instance_id);
+    if (!inst || !is_livestock_building_id(inst.building_id)) {
+      return { ok: false, reason: "Construção pecuária não encontrada" };
+    }
+    if (!this.game_state.spend_money(cost, `upgrade_${inst.building_id}_lv${next_level}`)) {
+      return {
+        ok: false,
+        reason: `Saldo insuficiente ($ ${cost.toLocaleString("pt-BR")})`,
+      };
+    }
+    inst.level = next_level;
+    this.event_bus.emit("building_placed", {
+      grid_x: inst.origin_x,
+      grid_z: inst.origin_z,
+      building_id: inst.building_id,
+    });
+    this.event_bus.emit("tile_updated", {
+      gx: inst.origin_x,
+      gz: inst.origin_z,
+    });
+    return { ok: true };
+  }
+
   get_total_beauty_score(): number {
     let total = 0;
     for (const b of this.placed_buildings.values()) {
       total +=
         b.building_id === "silo"
           ? get_silo_level_def(b.level).beauty_score
-          : BUILDING_CATALOG[b.building_id].beauty_score;
+          : is_livestock_building_id(b.building_id)
+            ? get_livestock_level_def(b.building_id, b.level).beauty_score
+            : BUILDING_CATALOG[b.building_id].beauty_score;
     }
     return total;
   }
@@ -425,7 +466,9 @@ export class WorldGrid {
       total +=
         b.building_id === "silo"
           ? this.get_silo_total_invested(b.level)
-          : BUILDING_CATALOG[b.building_id].cost;
+          : is_livestock_building_id(b.building_id)
+            ? get_livestock_total_invested(b.building_id, b.level)
+            : BUILDING_CATALOG[b.building_id].cost;
     }
     return total;
   }
@@ -459,8 +502,11 @@ export class WorldGrid {
         };
       }
     }
-    if (this.game_state.get_level() < def.unlock_level) {
-      return { ok: false, reason: `Requer Nível ${def.unlock_level}` };
+    if (this.game_state.get_unlock_stage() < def.unlock_stage) {
+      return {
+        ok: false,
+        reason: get_unlock_requirement_label(def.unlock_stage),
+      };
     }
     if (this.game_state.get_money() < def.cost) {
       return { ok: false, reason: `Saldo insuficiente ($ ${def.cost})` };
@@ -681,6 +727,10 @@ export class WorldGrid {
     return this.game_state.get_level();
   }
 
+  get_unlock_stage(): number {
+    return this.game_state.get_unlock_stage();
+  }
+
   is_roadside_stall_at(gx: number, gz: number): boolean {
     const cell = this.get_cell(gx, gz);
     return (
@@ -861,6 +911,16 @@ export class WorldGrid {
     return { hit: true, cleared: false, obstacle_id };
   }
 
+  get_farmland_tile_count(): number {
+    let count = 0;
+    for (const cell of this.cells.values()) {
+      if (cell.surface === "farmland" || cell.surface === "farmland_raw") {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   preview_plow_rect(
     x1: number,
     z1: number,
@@ -884,7 +944,8 @@ export class WorldGrid {
     }
 
     const total_cost = valid_tiles * FARMLAND_DEF.cost_per_tile;
-    const can_afford = this.game_state.get_money() >= total_cost;
+    const money = this.game_state.get_money();
+    const can_afford = money >= total_cost;
     if (valid_tiles === 0) {
       return {
         min_x,
@@ -910,6 +971,36 @@ export class WorldGrid {
         ok: false,
         reason: `Saldo insuficiente ($ ${total_cost})`,
       };
+    }
+    // Proteção anti-softlock no Estágio 1 (antes de concluir a 1ª venda de Capim).
+    if (this.game_state.get_unlock_stage() === 1) {
+      const existing = this.get_farmland_tile_count();
+      if (existing + valid_tiles > STARTER_GUARD_CONFIG.max_farmland_tiles_lv1) {
+        return {
+          min_x,
+          max_x,
+          min_z,
+          max_z,
+          valid_tiles,
+          total_cost,
+          can_afford: true,
+          ok: false,
+          reason: `Início: máx. ${STARTER_GUARD_CONFIG.max_farmland_tiles_lv1} m² até concluir a 1ª venda`,
+        };
+      }
+      if (money - total_cost < STARTER_GUARD_CONFIG.min_cash_reserve_lv1) {
+        return {
+          min_x,
+          max_x,
+          min_z,
+          max_z,
+          valid_tiles,
+          total_cost,
+          can_afford: false,
+          ok: false,
+          reason: `Reserve ao menos $ ${STARTER_GUARD_CONFIG.min_cash_reserve_lv1} para irrigadores e sementes`,
+        };
+      }
     }
     return {
       min_x,
@@ -1021,7 +1112,9 @@ export class WorldGrid {
       const total_cost =
         inst.building_id === "silo"
           ? this.get_silo_total_invested(inst.level)
-          : def.cost;
+          : is_livestock_building_id(inst.building_id)
+            ? get_livestock_total_invested(inst.building_id, inst.level)
+            : def.cost;
       const refund = Math.floor(total_cost * def.refund_ratio);
       if (refund > 0) {
         this.game_state.add_money(refund, `demolish_${inst.building_id}`);

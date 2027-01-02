@@ -41,42 +41,54 @@ export function build_sprout_geometry(): THREE.BufferGeometry {
 }
 
 /**
- * ALFACE — Cabeça rasteira de folhas em roseta (estágios 1 a 3 escalando).
+ * CAPIM — Touceira densa de hastes verdes em leque (estágios 1 a 3 escalando).
  */
-export function build_lettuce_body_geometry(): THREE.BufferGeometry {
+export function build_hay_body_geometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  // 6 folhas externas abertas em roseta.
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i / 6) * Math.PI * 2;
+  const blades: readonly [number, number, number, number, number][] = [
+    [-0.18, -0.14, 0.24, -0.18, 0.56],
+    [0.16, -0.16, 0.22, 0.2, 0.54],
+    [-0.16, 0.16, -0.22, -0.2, 0.58],
+    [0.18, 0.14, -0.2, 0.24, 0.55],
+    [0.0, -0.2, 0.28, 0.04, 0.62],
+    [0.0, 0.2, -0.26, -0.04, 0.6],
+    [-0.22, 0.0, 0.04, -0.28, 0.58],
+    [0.22, 0.0, -0.04, 0.28, 0.58],
+    [0.0, 0.0, 0.05, -0.05, 0.68],
+  ];
+  for (const [bx, bz, rx, rz, h] of blades) {
     parts.push(
       prep(
-        new THREE.DodecahedronGeometry(0.18, 0),
-        [Math.cos(a) * 0.2, 0.12, Math.sin(a) * 0.2],
-        [Math.sin(a) * 0.35, -a, -Math.cos(a) * 0.35],
-        [1.15, 0.48, 0.9]
-      )
-    );
-  }
-  // 4 folhas internas mais erguidas formando volume.
-  for (let i = 0; i < 4; i += 1) {
-    const a = (i / 4) * Math.PI * 2 + 0.4;
-    parts.push(
-      prep(
-        new THREE.DodecahedronGeometry(0.15, 0),
-        [Math.cos(a) * 0.1, 0.22, Math.sin(a) * 0.1],
-        [0, -a, 0],
-        [0.95, 0.78, 0.95]
+        new THREE.ConeGeometry(0.068, h, 5),
+        [bx, h * 0.46, bz],
+        [rx, 0, rz],
+        [1.1, 1, 0.65]
       )
     );
   }
   return combine(parts);
 }
 
-/** ALFACE — Miolo verde-claro crocante visível quando madura (Estágio 3). */
-export function build_lettuce_heart_geometry(): THREE.BufferGeometry {
-  return combine([
-    prep(new THREE.DodecahedronGeometry(0.15, 1), [0, 0.24, 0], [0, 0, 0], [1.05, 0.85, 1.05]),
-  ]);
+/** CAPIM — Espiguetas/pontas douradas de feno maduro visíveis no Estágio 3. */
+export function build_hay_tips_geometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const tips: readonly [number, number, number][] = [
+    [-0.15, 0.54, -0.12],
+    [0.15, 0.52, -0.14],
+    [-0.14, 0.56, 0.14],
+    [0.16, 0.53, 0.12],
+    [0.0, 0.64, 0.0],
+  ];
+  for (const [tx, ty, tz] of tips) {
+    parts.push(
+      prep(
+        new THREE.CylinderGeometry(0.025, 0.045, 0.18, 5),
+        [tx, ty, tz],
+        [tz * 0.8, 0, -tx * 0.8]
+      )
+    );
+  }
+  return combine(parts);
 }
 
 /**

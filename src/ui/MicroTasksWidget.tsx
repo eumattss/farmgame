@@ -5,13 +5,17 @@ import { TasksChecklistIcon } from "./BuildShopIcons";
 interface MicroTasksWidgetProps {
   readonly tasks: readonly ActiveMicroTask[];
   readonly on_claim: (task_id: string) => void;
+  readonly on_skip?: (task_id: string) => void;
 }
 
 /**
- * Tarefas limpas: inicia aberto durante o guia inicial (1 passo com dica curta)
- * para orientar novos jogadores; pode ser recolhido/expandido no ícone a qualquer momento.
+ * Prancheta de Missões (Atos 1–3 guiados até a independência + Contratos Infinitos no Ato 4).
  */
-export function MicroTasksWidget({ tasks, on_claim }: MicroTasksWidgetProps) {
+export function MicroTasksWidget({
+  tasks,
+  on_claim,
+  on_skip,
+}: MicroTasksWidgetProps) {
   const [open, set_open] = useState<boolean>(() =>
     tasks.some((t) => t.def.is_guide)
   );
@@ -46,11 +50,30 @@ export function MicroTasksWidget({ tasks, on_claim }: MicroTasksWidgetProps) {
               100,
               Math.round((task.progress / Math.max(1, task.def.target)) * 100)
             );
+            const badge_text =
+              task.def.step_index && task.def.step_total
+                ? `${task.def.act_label} · ${task.def.step_index}/${task.def.step_total}`
+                : task.def.act_label;
             return (
               <div
                 key={task.def.id}
-                className={`task-card ${task.completed ? "is-ready" : ""}`}
+                className={`task-card ${task.completed ? "is-ready" : ""} ${
+                  task.def.is_contract ? "is-contract" : ""
+                }`}
               >
+                <div className="task-kicker-row">
+                  <span className="task-act-badge">{badge_text}</span>
+                  {task.def.is_contract && !task.completed && on_skip && (
+                    <button
+                      type="button"
+                      className="task-skip-btn"
+                      onClick={() => on_skip(task.def.id)}
+                      title="Trocar contrato"
+                    >
+                      Trocar ↻
+                    </button>
+                  )}
+                </div>
                 <div className="task-row-main">
                   <span className="task-title">{task.def.title}</span>
                   <span className="task-count">
@@ -59,6 +82,9 @@ export function MicroTasksWidget({ tasks, on_claim }: MicroTasksWidgetProps) {
                 </div>
                 {task.def.hint && !task.completed && (
                   <p className="task-hint">{task.def.hint}</p>
+                )}
+                {task.def.unlock_preview && (
+                  <p className="task-unlock-preview">★ {task.def.unlock_preview}</p>
                 )}
                 {task.completed ? (
                   <button
@@ -77,7 +103,7 @@ export function MicroTasksWidget({ tasks, on_claim }: MicroTasksWidgetProps) {
                       />
                     </div>
                     <span className="task-reward">
-                      $ {task.def.reward_money}
+                      +$ {task.def.reward_money}
                     </span>
                   </div>
                 )}

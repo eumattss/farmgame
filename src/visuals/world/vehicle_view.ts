@@ -11,7 +11,7 @@ import type {
 import { build_vehicle_rig, type VehicleVisualRig } from "./vehicle_models";
 
 const TANK_CROP_COLORS: Readonly<Record<CropId, number>> = {
-  lettuce: 0x62c44d,
+  hay: 0x76b843,
   corn: 0xf5cc2f,
   wheat: 0xe3b136,
   soy: 0xc9b465,

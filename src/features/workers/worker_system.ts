@@ -2,6 +2,7 @@ import type { EventBus } from "../../core/event_bus";
 import type { GameState } from "../../core/game_state";
 import { BUILDING_CATALOG } from "../../data/buildings/building_catalog";
 import { CROP_CATALOG, type CropId } from "../../data/crops/crop_catalog";
+import { get_unlock_requirement_label } from "../../data/progression/unlock_stages";
 import {
   WORKER_FIRST_NAMES,
   WORKER_ROLE_CATALOG,
@@ -180,8 +181,11 @@ export class WorkerSystem {
       }
     }
 
-    if (this.game_state.get_level() < def.unlock_level) {
-      return { ok: false, reason: `Requer Nível ${def.unlock_level}` };
+    if (this.game_state.get_unlock_stage() < def.unlock_stage) {
+      return {
+        ok: false,
+        reason: get_unlock_requirement_label(def.unlock_stage),
+      };
     }
     if (this.game_state.get_money() < def.hire_cost) {
       return {

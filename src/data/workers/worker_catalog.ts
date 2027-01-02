@@ -11,6 +11,7 @@ export interface WorkerRoleDef {
   readonly description: string;
   readonly hire_cost: number;
   readonly daily_wage: number;
+  readonly unlock_stage: number;
   readonly unlock_level: number;
   readonly move_speed: number;
   readonly carry_capacity: number;
@@ -45,8 +46,9 @@ export const WORKER_ROLE_CATALOG: Readonly<Record<WorkerRoleId, WorkerRoleDef>> 
       short_label: "Trabalho manual 1×1",
       description:
         "Ara, semeia, aduba e colhe a pé 1×1 automaticamente no estoque geral.",
-      hire_cost: 2400,
-      daily_wage: 220,
+      hire_cost: 2600,
+      daily_wage: 240,
+      unlock_stage: 5,
       unlock_level: 1,
       move_speed: 2.75,
       carry_capacity: 12,

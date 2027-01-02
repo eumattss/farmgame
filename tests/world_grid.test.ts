@@ -50,6 +50,9 @@ describe("WorldGrid (28 Lotes 16x16 em grade 7x4, Estrada Sul e Lavoura 5x5)", (
     expect(grid.unlock_plot_by_purchase("plot_far_north").ok).toBe(false);
 
     const first_deed_cost = grid.get_next_land_deed_cost();
+    // Garante saldo para comprar o Título de Terra + arar 12 tiles no teste.
+    ctx.game_state.add_money(3000, "test_budget");
+    const balance_before = ctx.game_state.get_money();
     // Sem cercas internas dividindo lotes (cerca fica no perímetro externo com folga orgânica).
     const internal_fence = grid
       .get_perimeter_fence_segments()
@@ -68,7 +71,7 @@ describe("WorldGrid (28 Lotes 16x16 em grade 7x4, Estrada Sul e Lavoura 5x5)", (
     }
     expect(grid.plow_rect(-18, -2, -15, 0).ok).toBe(true);
     expect(ctx.game_state.get_money()).toBe(
-      ctx.config.starting_money - first_deed_cost - 12 * FARMLAND_DEF.cost_per_tile
+      balance_before - first_deed_cost - 12 * FARMLAND_DEF.cost_per_tile
     );
     ctx.dispose();
   });
@@ -78,7 +81,7 @@ describe("WorldGrid (28 Lotes 16x16 em grade 7x4, Estrada Sul e Lavoura 5x5)", (
     const grid = new WorldGrid(ctx.event_bus, ctx.game_state);
 
     ctx.game_state.add_money(50000, "test");
-    ctx.game_state.add_xp(500, "test");
+    ctx.game_state.unlock_stage_up_to(8);
     expect(grid.unlock_plot_by_purchase("plot_west").ok).toBe(true);
 
     for (let gx = -23; gx <= -10; gx += 1) {

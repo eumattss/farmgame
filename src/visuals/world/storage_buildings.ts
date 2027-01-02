@@ -12,6 +12,7 @@ import {
   create_farm_house_model,
   create_garage_model,
 } from "./infra_buildings";
+import { create_chicken_coop_model } from "./livestock_buildings";
 
 export interface StorageVisualState {
   readonly stored_item: StoredFarmItemId | null;
@@ -20,7 +21,7 @@ export interface StorageVisualState {
 }
 
 const CROP_SILO_COLORS: Readonly<Record<StoredFarmItemId, number>> = {
-  lettuce: 0x62c44d,
+  hay: 0x76b843,
   corn: 0xf5cc2f,
   wheat: 0xe3b136,
   soy: 0xc9b465,
@@ -384,6 +385,9 @@ export function create_storage_building_model(
 ): THREE.Group {
   if (building_id === "silo") {
     return create_silo_model_by_level(state?.level ?? 1, state);
+  }
+  if (building_id === "chicken_coop") {
+    return create_chicken_coop_model(state?.level ?? 1);
   }
   if (building_id === "farm_house") return create_farm_house_model();
   if (building_id === "garage") return create_garage_model();

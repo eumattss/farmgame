@@ -1,0 +1,1092 @@
+/* ==========================================================================
+   COZY-TACTILE RURAL THEME — Game Fazenda
+   Identidade visual tátil de jogo (madeira quente, pergaminho creme, botões 3D
+   chanfrados e tipografia Fredoka/Nunito) substituindo a estética plana de SaaS.
+   ========================================================================== */
+
+:root {
+  --font-display: "Fredoka", "Nunito", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Nunito", "Segoe UI", system-ui, sans-serif;
+
+  /* Madeira & Pergaminho */
+  --wood-light: #966134;
+  --wood-mid: #744722;
+  --wood-dark: #4f2e15;
+  --wood-ink: #341d0c;
+
+  --parchment-top: #fdf5e2;
+  --parchment-mid: #f7e9c8;
+  --parchment-deep: #ebd5a6;
+
+  /* Ações 3D táteis */
+  --btn-green-top: #62be58;
+  --btn-green-bot: #3d8e3b;
+  --btn-green-lip: #266027;
+
+  --btn-gold-top: #ffcf52;
+  --btn-gold-bot: #e39a1b;
+  --btn-gold-lip: #9e6108;
+
+  --btn-red-top: #e35d49;
+  --btn-red-bot: #bd3928;
+  --btn-red-lip: #832216;
+
+  --surface: var(--parchment-top);
+  --surface-soft: #f2e2bf;
+  --surface-hover: #ead5a8;
+  --border: rgba(79, 46, 21, 0.34);
+  --border-strong: rgba(79, 46, 21, 0.56);
+  --ink: #331f10;
+  --ink-muted: #765536;
+
+  --shadow-game: 0 5px 0 rgba(42, 23, 9, 0.36), 0 10px 22px rgba(24, 18, 8, 0.28);
+  --shadow-soft-game: 0 3px 0 rgba(42, 23, 9, 0.28), 0 6px 14px rgba(24, 18, 8, 0.22);
+}
+
+html,
+body,
+#ui-root {
+  font-family: var(--font-body);
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+/* ==================== BARRA SUPERIOR COESA & TÁTIL ==================== */
+.hud-overlay {
+  padding: 14px 16px;
+}
+
+/* Medalhão de Nível com faixas de Prestígio Infinito (Bronze -> Diamante) */
+.hud-level-circle {
+  width: 44px;
+  height: 44px;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  border: 3px solid #fdf3d7;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.22),
+    0 4px 0 var(--wood-ink),
+    0 6px 12px rgba(20, 14, 6, 0.42);
+}
+
+.hud-level-circle.tier-bronze {
+  background: linear-gradient(180deg, #5ec45a 0%, #318034 100%);
+  border-color: #f9e6b8;
+}
+
+.hud-level-circle.tier-silver {
+  background: linear-gradient(180deg, #74b9f7 0%, #2d72c4 100%);
+  border-color: #e8f3ff;
+}
+
+.hud-level-circle.tier-gold {
+  background: linear-gradient(180deg, #ffd859 0%, #d48914 100%);
+  border-color: #fff6cf;
+  color: #422405;
+  text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
+}
+
+.hud-level-circle.tier-emerald {
+  background: linear-gradient(180deg, #3ee0a8 0%, #0d8f69 100%);
+  border-color: #d6fff0;
+}
+
+.hud-level-circle.tier-diamond {
+  background: linear-gradient(180deg, #c084fc 0%, #6d28d9 100%);
+  border-color: #f3e8ff;
+}
+
+.hud-xp-bar-fat {
+  width: 136px;
+  height: 22px;
+  margin-left: -12px;
+  padding-left: 12px;
+  background: linear-gradient(180deg, #3a2412 0%, #503118 100%);
+  border: 2.5px solid #f7e7c0;
+  border-left: none;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.45),
+    0 3px 0 var(--wood-ink),
+    0 5px 10px rgba(20, 14, 6, 0.34);
+}
+
+.hud-xp-fill-fat {
+  background: linear-gradient(180deg, #7be86e 0%, #3aa33d 65%, #2a7f30 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.42);
+}
+
+.hud-xp-bar-text {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* Plaquinha de Dia/Hora + Velocidade 1x/2x */
+.hud-clock-clean {
+  padding: 4px 10px 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(78, 47, 22, 0.86) 0%, rgba(52, 30, 13, 0.92) 100%);
+  border: 2px solid rgba(246, 227, 182, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 195, 0.28),
+    0 3px 0 rgba(36, 20, 8, 0.52),
+    0 5px 12px rgba(18, 12, 4, 0.32);
+  gap: 8px;
+}
+
+.hud-day-clean {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f6dfad;
+  text-shadow: 0 1px 2px rgba(24, 12, 4, 0.75);
+}
+
+.hud-clock-time {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #fffaf0;
+  text-shadow: 0 1px 2px rgba(24, 12, 4, 0.8);
+}
+
+.hud-speed-clean {
+  background: rgba(29, 16, 7, 0.65);
+  border: 1.5px solid rgba(246, 227, 182, 0.36);
+  padding: 2px;
+}
+
+.hud-speed-chip {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: #e9d3a4;
+}
+
+.hud-speed-chip.is-active {
+  background: linear-gradient(180deg, var(--btn-gold-top) 0%, var(--btn-gold-bot) 100%);
+  color: #3f2205;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 220, 0.65), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* Armazenamento & Dinheiro no canto superior direito */
+.hud-storage-clean {
+  padding: 4px 9px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(78, 47, 22, 0.84) 0%, rgba(52, 30, 13, 0.9) 100%);
+  border: 2px solid rgba(246, 227, 182, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 195, 0.25),
+    0 3px 0 rgba(36, 20, 8, 0.5),
+    0 5px 12px rgba(18, 12, 4, 0.3);
+  filter: none;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.hud-storage-clean:hover {
+  transform: translateY(-1px);
+  border-color: #ffe39e;
+}
+
+.hud-storage-clean:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(36, 20, 8, 0.5);
+}
+
+.hud-storage-bar-fat {
+  width: 54px;
+  height: 11px;
+  background: #2e1b0d;
+  border: 1.5px solid rgba(246, 227, 182, 0.82);
+}
+
+.hud-money-clean {
+  padding: 5px 13px 5px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(44, 92, 44, 0.9) 0%, rgba(28, 63, 30, 0.94) 100%);
+  border: 2.5px solid #f7e7c0;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.22),
+    0 3px 0 #1b3d1e,
+    0 6px 14px rgba(18, 14, 6, 0.34);
+  filter: none;
+}
+
+.hud-money-clean-value {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: #fffdf4;
+  text-shadow: 0 2px 0 rgba(16, 40, 18, 0.72);
+}
+
+/* Barra DEV discreta no canto inferior esquerdo (não polui o topo!) */
+.hud-dev-dock {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.hud-dev-pill {
+  height: 32px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: rgba(52, 30, 13, 0.82);
+  border: 1.5px solid rgba(246, 227, 182, 0.45);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  opacity: 0.62;
+}
+
+.hud-dev-pill:hover,
+.hud-dev-pill.is-open {
+  opacity: 1;
+}
+
+.hud-dev-toggle {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 212, 118, 0.45);
+  background: rgba(255, 207, 82, 0.2);
+  color: #ffe39e;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.hud-dev-toggle.is-active {
+  background: var(--btn-gold-top);
+  color: #3f2205;
+}
+
+.hud-dev-btn {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(246, 227, 182, 0.4);
+  background: var(--parchment-top);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* ==================== PRANCHETA DE MISSÕES (PERGAMINHO & MADEIRA) ==================== */
+.tasks-dock {
+  top: 72px;
+}
+
+.tasks-toggle-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 100%);
+  border: 2.5px solid #f6e2b4;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 238, 198, 0.34),
+    0 4px 0 var(--wood-ink),
+    0 7px 14px rgba(24, 14, 6, 0.34);
+  color: #fff8e6;
+}
+
+.tasks-toggle-icon:hover {
+  background: linear-gradient(180deg, #a86f3e 0%, #825027 100%);
+  transform: translateY(-1px);
+}
+
+.tasks-toggle-icon:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--wood-ink);
+}
+
+.tasks-toggle-icon.is-open {
+  background: linear-gradient(180deg, var(--btn-gold-top) 0%, var(--btn-gold-bot) 100%);
+  border-color: #fff5d6;
+  color: #3f2205;
+}
+
+.tasks-toggle-icon.has-ready {
+  border-color: #ffe27a;
+  box-shadow:
+    0 0 0 3px rgba(255, 207, 82, 0.42),
+    0 4px 0 var(--wood-ink);
+}
+
+.tasks-icon-badge {
+  background: linear-gradient(180deg, var(--btn-red-top) 0%, var(--btn-red-bot) 100%);
+  border: 2px solid #fff5db;
+  font-family: var(--font-display);
+  font-size: 11px;
+  box-shadow: 0 2px 0 var(--btn-red-lip);
+}
+
+.task-card {
+  width: 248px;
+  padding: 10px 12px 11px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-mid) 100%);
+  border: 2.5px solid var(--wood-mid);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    0 4px 0 var(--wood-dark),
+    0 8px 18px rgba(28, 16, 6, 0.28);
+  gap: 6px;
+}
+
+.task-card.is-ready {
+  background: linear-gradient(180deg, #fff9e3 0%, #fcebb9 100%);
+  border-color: #c88010;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    0 0 0 2px rgba(255, 207, 82, 0.45),
+    0 4px 0 #8a5208,
+    0 10px 20px rgba(28, 16, 6, 0.3);
+}
+
+.task-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.task-act-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 100%);
+  color: #fff6df;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 0 var(--wood-ink);
+}
+
+.task-card.is-contract .task-act-badge {
+  background: linear-gradient(180deg, #4b8ec9 0%, #2d659c 100%);
+}
+
+.task-skip-btn {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(79, 46, 21, 0.35);
+  background: rgba(255, 250, 238, 0.8);
+  color: var(--ink-muted);
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-skip-btn:hover {
+  background: #ffffff;
+  color: var(--ink);
+  border-color: var(--wood-mid);
+}
+
+.task-title {
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.task-count {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wood-mid);
+}
+
+.task-hint {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.25;
+}
+
+.task-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(79, 46, 21, 0.18);
+  border: 1.5px solid rgba(79, 46, 21, 0.28);
+  overflow: hidden;
+}
+
+.task-bar-fill {
+  background: linear-gradient(180deg, var(--btn-green-top) 0%, var(--btn-green-bot) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.task-reward {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #296b2d;
+}
+
+.task-claim-btn {
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--btn-gold-top) 0%, var(--btn-gold-bot) 100%);
+  border: 2px solid #8f5706;
+  border-bottom-width: 4px;
+  color: #3f2205;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 248, 214, 0.65);
+  box-shadow: inset 0 2px 0 rgba(255, 250, 224, 0.65), 0 3px 8px rgba(138, 82, 8, 0.3);
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.task-claim-btn:hover {
+  filter: brightness(1.06);
+}
+
+.task-claim-btn:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+/* ==================== ROLETA RADIAL FÍSICA (MADEIRA & PERGAMINHO) ==================== */
+.radial-wheel-wrap {
+  width: 232px;
+  height: 116px;
+  bottom: -1px;
+  filter: drop-shadow(0 6px 12px rgba(24, 14, 4, 0.38));
+}
+
+.radial-wood-rim {
+  fill: #663d1d;
+  stroke: #381f0d;
+  stroke-width: 2.6;
+}
+
+.radial-slice-bg {
+  fill: #fbf1d8;
+  stroke: #6e4422;
+  stroke-width: 1.8;
+  transition: fill 0.12s ease;
+}
+
+.radial-slice:hover .radial-slice-bg {
+  fill: #fff8e8;
+}
+
+.radial-slice.slice-prepare.is-active .radial-slice-bg {
+  fill: #a86232;
+  stroke: #5c3114;
+}
+
+.radial-slice.slice-plant.is-active .radial-slice-bg {
+  fill: #459c47;
+  stroke: #235c26;
+}
+
+.radial-slice.slice-fertilize.is-active .radial-slice-bg {
+  fill: #d98c1e;
+  stroke: #7f4c08;
+}
+
+.radial-slice.slice-harvest.is-active .radial-slice-bg {
+  fill: #c9971d;
+  stroke: #735208;
+}
+
+.radial-slice-key {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  fill: #6e4c2c;
+}
+
+.radial-slice.is-active .radial-slice-key {
+  fill: #fffdf4;
+}
+
+.radial-hub-svg-bg {
+  fill: #f0ddb3;
+  stroke: #5e391b;
+  stroke-width: 2.4;
+}
+
+.radial-hub-content {
+  width: 100px;
+  height: 50px;
+}
+
+.radial-hub-seed-btn strong,
+.radial-hub-status-btn strong {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.radial-hub-seed-btn small,
+.radial-hub-status-btn small {
+  font-family: var(--font-display);
+  font-size: 11px;
+  color: var(--wood-mid);
+}
+
+/* ==================== BOTÕES DE CANTO (MEDALHÕES DE MADEIRA) ==================== */
+.hud-corner-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-deep) 100%);
+  border: 3px solid var(--wood-mid);
+  border-bottom-width: 5px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    0 5px 14px rgba(24, 14, 4, 0.34);
+  color: var(--ink);
+  transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.hud-corner-btn:hover {
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e2b5 100%);
+  border-color: var(--wood-light);
+  transform: translateY(-2px);
+}
+
+.hud-corner-btn:active {
+  transform: translateY(2px);
+  border-bottom-width: 3px;
+}
+
+.hud-corner-btn.is-active,
+.hud-corner-btn.is-sell-active {
+  background: linear-gradient(180deg, var(--btn-green-top) 0%, var(--btn-green-bot) 100%);
+  border-color: var(--btn-green-lip);
+  color: #ffffff;
+}
+
+.hud-corner-badge {
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-dark) 100%);
+  border: 2px solid #fdf3d7;
+  color: #fff8e6;
+  font-family: var(--font-display);
+  font-size: 11px;
+}
+
+/* ==================== PAINÉIS, LOJA (CATÁLOGO RURAL) & MODAIS ==================== */
+.ui-panel {
+  border-radius: 20px;
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-mid) 100%);
+  border: 3.5px solid var(--wood-mid);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.75),
+    0 6px 0 var(--wood-dark),
+    0 14px 32px rgba(22, 13, 4, 0.4);
+  color: var(--ink);
+}
+
+.ui-close-x {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--btn-red-top) 0%, var(--btn-red-bot) 100%);
+  border: 2.5px solid #fff5db;
+  box-shadow: 0 3px 0 var(--btn-red-lip), 0 4px 10px rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.ui-close-x:hover {
+  filter: brightness(1.08);
+  transform: scale(1.05);
+}
+
+.ui-close-x:active {
+  transform: translateY(2px);
+}
+
+.ui-panel-header strong,
+.status-header strong,
+.shop-card-name,
+.stall-card-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Botões primários e secundários globais em 3D tátil */
+.hud-btn-primary,
+.shop-price-pill,
+.stall-sell-btn,
+.stall-sell-all-btn,
+.worker-hire-btn,
+.storage-upgrade-btn {
+  font-family: var(--font-display);
+  font-weight: 700;
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--btn-green-top) 0%, var(--btn-green-bot) 100%);
+  border: 2px solid var(--btn-green-lip);
+  border-bottom-width: 4px;
+  color: #ffffff;
+  text-shadow: 0 1px 1px rgba(18, 48, 20, 0.5);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.hud-btn-primary:hover:not(:disabled),
+.stall-sell-btn:hover:not(:disabled),
+.stall-sell-all-btn:hover:not(:disabled),
+.worker-hire-btn:hover:not(:disabled),
+.storage-upgrade-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.hud-btn-primary:active:not(:disabled),
+.stall-sell-btn:active:not(:disabled),
+.stall-sell-all-btn:active:not(:disabled),
+.worker-hire-btn:active:not(:disabled),
+.storage-upgrade-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.hud-btn-secondary,
+.worker-mini-btn,
+.field-pin-chip {
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fffaf0 0%, #efdcba 100%);
+  border: 2px solid rgba(92, 56, 26, 0.42);
+  border-bottom-width: 3px;
+  color: var(--ink);
+}
+
+.hud-btn-secondary:hover:not(:disabled),
+.worker-mini-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, #f5e6c8 100%);
+  border-color: var(--wood-mid);
+}
+
+.hud-btn-danger,
+.worker-fire-btn {
+  font-family: var(--font-display);
+  font-weight: 700;
+  border-radius: 10px;
+  background: linear-gradient(180deg, var(--btn-red-top) 0%, var(--btn-red-bot) 100%);
+  border: 2px solid var(--btn-red-lip);
+  border-bottom-width: 4px;
+  color: #ffffff;
+}
+
+/* Loja: Abas estilo Fichas de Catálogo Rural + Palco Quente */
+.shop-body {
+  border-radius: 0 20px 20px 20px;
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-mid) 100%);
+  border: 3.5px solid var(--wood-mid);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    0 6px 0 var(--wood-dark),
+    0 16px 34px rgba(20, 12, 4, 0.42);
+}
+
+.shop-folder-tab,
+.shop-action-tab {
+  font-family: var(--font-display);
+  font-weight: 600;
+  border-radius: 13px 13px 0 0;
+  background: linear-gradient(180deg, #e7d2a7 0%, #d4b986 100%);
+  border: 2.5px solid var(--wood-mid);
+  border-bottom: none;
+  color: #4d3017;
+  box-shadow: inset 0 2px 0 rgba(255, 248, 224, 0.45);
+}
+
+.shop-folder-tab:hover,
+.shop-action-tab:hover {
+  background: linear-gradient(180deg, #f3e2be 0%, #e4ca98 100%);
+}
+
+.shop-folder-tab.is-active {
+  background: var(--parchment-top);
+  border-color: var(--wood-mid);
+  color: #286a2d;
+  font-weight: 700;
+}
+
+.shop-action-tab.is-active {
+  background: linear-gradient(180deg, var(--btn-green-top) 0%, var(--btn-green-bot) 100%);
+  border-color: var(--btn-green-lip);
+  color: #ffffff;
+}
+
+.shop-action-tab.is-danger.is-active {
+  background: linear-gradient(180deg, var(--btn-red-top) 0%, var(--btn-red-bot) 100%);
+  border-color: var(--btn-red-lip);
+  color: #ffffff;
+}
+
+.shop-subcat-pill {
+  font-family: var(--font-display);
+  font-weight: 600;
+  background: rgba(116, 71, 34, 0.1);
+  border: 1.5px solid rgba(116, 71, 34, 0.28);
+  color: #5b381b;
+}
+
+.shop-subcat-pill.is-active {
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 100%);
+  border-color: var(--wood-dark);
+  color: #fff8e6;
+  box-shadow: 0 2px 0 var(--wood-ink);
+}
+
+.shop-card {
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f5e6c5 100%);
+  border: 2.5px solid rgba(116, 71, 34, 0.36);
+  box-shadow: 0 3px 0 rgba(79, 46, 21, 0.26);
+}
+
+.shop-card:hover:not(.is-locked):not(.is-disabled) {
+  border-color: var(--wood-light);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 rgba(79, 46, 21, 0.32);
+}
+
+.shop-card.is-selected {
+  border-color: var(--btn-green-bot);
+  background: linear-gradient(180deg, #f3fded 0%, #def4d6 100%);
+  box-shadow: 0 0 0 2px rgba(98, 190, 88, 0.38), 0 4px 0 var(--btn-green-lip);
+}
+
+.shop-preview-stage {
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 62%, #fff8e6 0%, #ecd6a8 100%);
+  border: 1.5px solid rgba(116, 71, 34, 0.22);
+}
+
+.shop-price-pill.is-upgrade {
+  background: linear-gradient(180deg, var(--btn-gold-top) 0%, var(--btn-gold-bot) 100%);
+  border-color: var(--btn-gold-lip);
+  color: #3f2205;
+  text-shadow: 0 1px 0 rgba(255, 246, 210, 0.65);
+}
+
+.shop-price-pill.is-unaffordable {
+  background: #e5d5b6;
+  border-color: rgba(116, 71, 34, 0.32);
+  border-bottom-width: 2px;
+  color: rgba(79, 46, 21, 0.56);
+  text-shadow: none;
+  box-shadow: none;
+}
+
+/* Cards internos de Modais (Cooperativa, Estoque, Trabalhadores, Status) */
+.stall-crop-card,
+.storage-crop-tile,
+.worker-row,
+.worker-hire-card,
+.status-metric,
+.status-networth-bar {
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffaf0 0%, #f4e4c2 100%);
+  border: 2px solid rgba(116, 71, 34, 0.3);
+  box-shadow: 0 2px 0 rgba(79, 46, 21, 0.18);
+}
+
+.status-metric.is-prestige {
+  background: linear-gradient(180deg, #fff8dc 0%, #fae29c 100%);
+  border-color: #c88010;
+}
+
+.status-metric.is-prestige strong {
+  color: #8a5208;
+}
+
+/* Prancheta: prévia dourada de desbloqueio por missão */
+.task-unlock-preview {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  color: #935706;
+  background: rgba(255, 210, 88, 0.28);
+  border: 1px solid rgba(196, 128, 12, 0.35);
+  border-radius: 8px;
+  padding: 3px 7px;
+  line-height: 1.25;
+}
+
+/* Modal de Status: Temporada Semanal da Fazenda */
+.status-weekly-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff8e2 0%, #f5e2b0 100%);
+  border: 2px solid #c6861b;
+  box-shadow: 0 3px 0 rgba(120, 74, 10, 0.26);
+}
+
+.status-weekly-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.status-weekly-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 100%);
+  color: #fff6df;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.status-weekly-head strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.status-weekly-xp {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a5208;
+}
+
+.status-weekly-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(79, 46, 21, 0.18);
+  border: 1.5px solid rgba(79, 46, 21, 0.28);
+  overflow: hidden;
+}
+
+.status-weekly-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--btn-gold-top) 0%, var(--btn-gold-bot) 100%);
+  transition: width 0.26s ease;
+}
+
+.status-weekly-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.status-weekly-bonus {
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: #296b2d;
+}
+
+/* Plaquinha 3D ancorada sobre Campo ou Silo (Botão Direito / Toque Longo) */
+.hud-field-pin {
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-mid) 100%);
+  border: 3px solid var(--wood-mid);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    0 5px 0 var(--wood-dark),
+    0 12px 24px rgba(20, 12, 4, 0.38);
+}
+
+/* Toast & Barra de ferramenta ativa */
+.hud-toast {
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5d381b 0%, #3d220e 100%);
+  border: 2.5px solid #f7e3b2;
+  color: #fffaf0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  box-shadow: 0 4px 0 #261407, 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.active-tool-banner {
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-mid) 100%);
+  border: 2.5px solid var(--wood-mid);
+  box-shadow: 0 4px 0 var(--wood-dark), 0 8px 18px rgba(20, 12, 4, 0.3);
+  font-family: var(--font-display);
+}
+
+.vehicle-enter-prompt {
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--parchment-top) 0%, var(--parchment-mid) 100%);
+  border: 2.5px solid var(--wood-mid);
+  border-bottom-width: 4px;
+  box-shadow: 0 6px 16px rgba(20, 12, 4, 0.34);
+  font-family: var(--font-display);
+}
+
+/* Banner de Level-Up em estilo brasão dourado */
+.hud-levelup-banner {
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fff5cf 0%, #f5c342 100%);
+  border: 3px solid #8a5208;
+  box-shadow: 0 5px 0 #663b04, 0 12px 26px rgba(0, 0, 0, 0.36);
+  color: #3f2205;
+  font-family: var(--font-display);
+}
+
+/* Ajuste responsivo mobile para o tema rural */
+@media (max-width: 768px), (pointer: coarse) {
+  .hud-level-circle {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+  }
+
+  .hud-xp-bar-fat {
+    width: 96px;
+    height: 19px;
+  }
+
+  .hud-clock-clean {
+    padding: 3px 8px;
+    gap: 5px;
+  }
+
+  .hud-money-clean {
+    padding: 4px 10px 4px 8px;
+  }
+
+  .hud-money-clean-value {
+    font-size: 15.5px;
+  }
+
+  .hud-corner-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  .tasks-dock {
+    top: 62px;
+  }
+
+  .task-card {
+    width: 218px;
+  }
+
+  .hud-dev-dock {
+    left: auto;
+    right: 12px;
+    top: 60px;
+    bottom: auto;
+  }
+}
+
+/* Destaque dourado tátil para coleta de Ovos/produtos no painel 3D da pecuária */
+.worker-mini-btn.is-gold-action {
+  background: linear-gradient(180deg, #f6c445 0%, #d99116 100%) !important;
+  color: #3f2108 !important;
+  border-color: #925407 !important;
+  font-weight: 800;
+  box-shadow: 0 2px 0 #7a4204;
+}
+
+.worker-mini-btn.is-gold-action:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+/* Barra tátil de confirmação de área/construção no mobile */
+.active-tool-bar.is-touch-confirm {
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.active-tool-text .is-error-hint {
+  color: #b91c1c;
+  font-weight: 800;
+}
+
+/* Overlay acolhedor pedindo orientação horizontal no mobile/PWA */
+.hud-rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(34, 22, 12, 0.72);
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+}
+
+.hud-rotate-card {
+  width: min(340px, 100%);
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.hud-rotate-card strong {
+  font-family: "Fredoka", "Nunito", sans-serif;
+  font-size: 19px;
+  color: #3f2108;
+}
+
+.hud-rotate-card p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #6b4423;
+}
+
+.hud-rotate-phone-icon {
+  animation: hud-rotate-tilt 2.2s ease-in-out infinite;
+}
+
+@keyframes hud-rotate-tilt {
+  0%, 18% {
+    transform: rotate(0deg);
+  }
+  50%, 75% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.hud-rotate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.hud-rotate-actions .ui-btn {
+  min-height: 42px;
+  padding: 8px 14px;
+}

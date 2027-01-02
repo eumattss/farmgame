@@ -9,6 +9,9 @@ import {
   FIELD_UPGRADE_CATALOG,
   type FieldUpgradeToolId,
 } from "../../data/crops/field_upgrades_catalog";
+import { CROP_HARVEST_XP_REWARDS } from "../../data/progression/progression_config";
+import { get_unlock_requirement_label } from "../../data/progression/unlock_stages";
+import { STARTER_GUARD_CONFIG } from "../../data/world_grid_config";
 import { cell_key, type WorldGrid } from "../world/world_grid";
 
 export type CropStage = 0 | 1 | 2 | 3;
@@ -348,7 +351,7 @@ export class FarmingSystem {
   set_zone_crop(zone_id: string, crop_id: CropId): boolean {
     const zone = this.zones.get(zone_id);
     if (!zone) return false;
-    if (this.game_state.get_level() < CROP_CATALOG[crop_id].unlock_level) {
+    if (this.game_state.get_unlock_stage() < CROP_CATALOG[crop_id].unlock_stage) {
       return false;
     }
     if (zone.assigned_crop === crop_id) return true;
@@ -415,16 +418,25 @@ export class FarmingSystem {
       const crop_id =
         crop_override ?? zone?.assigned_crop ?? FARMING_CONFIG.default_crop_id;
       const def = CROP_CATALOG[crop_id];
-      if (this.game_state.get_level() < def.unlock_level) {
+      if (this.game_state.get_unlock_stage() < def.unlock_stage) {
         return {
           action: "none",
           gx,
           gz,
           crop_id,
-          locked_level: def.unlock_level,
+          locked_level: def.unlock_stage,
         };
       }
-      if (!this.game_state.spend_money(def.seed_cost, `plant_${crop_id}`)) {
+      // Rede de segurança anti-falência (cozy): sem caixa, sem safra e sem estoque, Capim sai subsidiado.
+      const emergency_free_seed =
+        crop_id === "hay" &&
+        this.game_state.get_money() < def.seed_cost &&
+        this.crops.size === 0 &&
+        this.game_state.get_total_stored_items() === 0;
+      if (
+        !emergency_free_seed &&
+        !this.game_state.spend_money(def.seed_cost, `plant_${crop_id}`)
+      ) {
         return { action: "none", gx, gz, out_of_money: true };
       }
       if (zone) {
@@ -462,6 +474,7 @@ export class FarmingSystem {
         return { action: "none", gx, gz, out_of_money: true };
       }
       crop.fertilized = true;
+      this.event_bus.emit("crop_fertilized", { gx, gz, crop_id: crop.crop_id });
       this.visual_version += 1;
       return { action: "fertilize", gx, gz, crop_id: crop.crop_id };
     }
@@ -483,6 +496,11 @@ export class FarmingSystem {
     this.crops.delete(key);
     this.world_grid.mark_farmland_raw(gx, gz);
     this.game_state.add_item(crop_id, total_yield);
+    this.game_state.add_xp(
+      CROP_HARVEST_XP_REWARDS[crop_id],
+      `harvest_${crop_id}`,
+      { x: gx + 0.5, z: gz + 0.5 }
+    );
     this.event_bus.emit("crop_harvested", {
       grid_x: gx,
       grid_z: gz,
@@ -584,7 +602,7 @@ export class FarmingSystem {
     const max_z = Math.max(z1, z2);
     const def = FIELD_UPGRADE_CATALOG[tool_id];
 
-    if (this.game_state.get_level() < def.unlock_level) {
+    if (this.game_state.get_unlock_stage() < def.unlock_stage) {
       return {
         min_x,
         max_x,
@@ -593,7 +611,7 @@ export class FarmingSystem {
         valid_tiles: 0,
         total_cost: 0,
         ok: false,
-        reason: `Requer Nível ${def.unlock_level}`,
+        reason: get_unlock_requirement_label(def.unlock_stage),
       };
     }
 
@@ -638,7 +656,8 @@ export class FarmingSystem {
             : "Arraste sobre um campo sem esse irrigador",
       };
     }
-    if (this.game_state.get_money() < total_cost) {
+    const money = this.game_state.get_money();
+    if (money < total_cost) {
       return {
         min_x,
         max_x,
@@ -649,6 +668,33 @@ export class FarmingSystem {
         ok: false,
         reason: `Saldo insuficiente ($ ${total_cost})`,
       };
+    }
+    // Proteção anti-softlock no Estágio 1 ao instalar irrigadores.
+    if (tool_id === "sprinkler_1" && this.game_state.get_unlock_stage() === 1) {
+      if (this.sprinklers.size + valid_tiles > STARTER_GUARD_CONFIG.max_sprinklers_lv1) {
+        return {
+          min_x,
+          max_x,
+          min_z,
+          max_z,
+          valid_tiles,
+          total_cost,
+          ok: false,
+          reason: `Início: máx. ${STARTER_GUARD_CONFIG.max_sprinklers_lv1} irrigadores até a 1ª venda`,
+        };
+      }
+      if (money - total_cost < STARTER_GUARD_CONFIG.min_cash_reserve_lv1) {
+        return {
+          min_x,
+          max_x,
+          min_z,
+          max_z,
+          valid_tiles,
+          total_cost,
+          ok: false,
+          reason: `Reserve ao menos $ ${STARTER_GUARD_CONFIG.min_cash_reserve_lv1} para sementes da 1ª safra`,
+        };
+      }
     }
     return {
       min_x,

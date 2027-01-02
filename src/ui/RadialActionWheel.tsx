@@ -111,10 +111,16 @@ export function RadialActionWheel({
     <div className="radial-wheel-wrap" role="toolbar" aria-label="Roleta de Ações">
       <svg
         className="radial-wheel-svg"
-        viewBox="0 0 224 114"
-        width="224"
-        height="114"
+        viewBox="0 0 232 116"
+        width="232"
+        height="116"
       >
+        {/* Aro externo físico de madeira esculpida */}
+        <path
+          d={`M ${CX + 4 - (R_OUT + 6)} ${CY + 4} A ${R_OUT + 6} ${R_OUT + 6} 0 0 1 ${CX + 4 + (R_OUT + 6)} ${CY + 4} Z`}
+          className="radial-wood-rim"
+        />
+        <g transform="translate(4, 4)">
         {SLICES.map((slice) => {
           const is_active = slice.id === active_tool;
           const mid_deg = (slice.start_deg + slice.end_deg) * 0.5;
@@ -124,7 +130,7 @@ export function RadialActionWheel({
           return (
             <g
               key={slice.id}
-              className={`radial-slice ${is_active ? "is-active" : ""}`}
+              className={`radial-slice slice-${slice.id} ${is_active ? "is-active" : ""}`}
               role="button"
               tabIndex={-1}
               aria-label={`${slice.key} ${slice.label}`}
@@ -156,6 +162,7 @@ export function RadialActionWheel({
           d={`M ${CX - R_IN} ${CY} A ${R_IN} ${R_IN} 0 0 1 ${CX + R_IN} ${CY} Z`}
           className="radial-hub-svg-bg"
         />
+        </g>
       </svg>
 
       {/* Conteúdo interativo do miolo central */}

@@ -7,6 +7,8 @@ import {
   type CameraConfig,
   type PlayerJuiceConfig,
 } from "../data/juice/camera_and_player_juice";
+import type { LivestockSystem } from "../features/animals/livestock_system";
+import type { MarketItemId } from "../features/economy/market_sale_system";
 import type { FarmingSystem } from "../features/farming/farming_system";
 import type { CameraRigState } from "../features/player/camera_rig_math";
 import type { PlayerKinematicsState } from "../features/player/player_kinematics";
@@ -19,6 +21,7 @@ import { StylizedLighting } from "./lighting/stylized_lighting";
 import { BurstParticles } from "./vfx/burst_particles";
 import { DustParticles } from "./vfx/dust_particles";
 import { FarmEnvironment } from "./world/farm_environment";
+import { LivestockView } from "./world/livestock_view";
 import { TradeSiloConvoyView } from "./world/trade_silo_convoy";
 import { VehicleView } from "./world/vehicle_view";
 import { WorkerView } from "./world/worker_view";
@@ -43,6 +46,7 @@ export class GameWorldRenderer {
   private readonly player_mesh: PlayerMesh;
   private readonly worker_view: WorkerView | null;
   private readonly vehicle_view: VehicleView | null;
+  private readonly livestock_view: LivestockView | null;
   private readonly trade_silo_convoy: TradeSiloConvoyView;
   private readonly dust_particles: DustParticles;
   private readonly burst_particles: BurstParticles;
@@ -58,6 +62,7 @@ export class GameWorldRenderer {
     farming_system: FarmingSystem,
     worker_system?: WorkerSystem,
     vehicle_system?: VehicleSystem,
+    livestock_system?: LivestockSystem,
     camera_config: CameraConfig = DEFAULT_CAMERA_CONFIG,
     private readonly player_juice: PlayerJuiceConfig = DEFAULT_PLAYER_JUICE
   ) {
@@ -101,6 +106,12 @@ export class GameWorldRenderer {
     this.vehicle_view = vehicle_system ? new VehicleView(vehicle_system) : null;
     if (this.vehicle_view) {
       this.scene.add(this.vehicle_view.root);
+    }
+    this.livestock_view = livestock_system
+      ? new LivestockView(livestock_system)
+      : null;
+    if (this.livestock_view) {
+      this.scene.add(this.livestock_view.root);
     }
     this.dust_particles = new DustParticles(this.scene);
     this.burst_particles = new BurstParticles(this.scene);
@@ -200,8 +211,8 @@ export class GameWorldRenderer {
     this.burst_particles.burst(cx, 0.6, cz, 0x81c784, 18, 4.4);
   }
 
-  spawn_sale_truck(crop_id: CropId, quantity: number): void {
-    this.trade_silo_convoy.enqueue_sale(crop_id, quantity);
+  spawn_sale_truck(item_id: MarketItemId, quantity: number): void {
+    this.trade_silo_convoy.enqueue_sale(item_id, quantity);
   }
 
   spawn_reward_burst(
@@ -269,6 +280,7 @@ export class GameWorldRenderer {
     }
     this.worker_view?.update(dt, this.elapsed_seconds);
     this.vehicle_view?.update(dt, this.elapsed_seconds, alpha);
+    this.livestock_view?.update(dt, this.elapsed_seconds);
     this.trade_silo_convoy.update(dt, this.elapsed_seconds);
     this.environment.update(
       dt,
@@ -324,6 +336,7 @@ export class GameWorldRenderer {
 
   dispose(): void {
     window.removeEventListener("resize", this.resize_handler);
+    this.livestock_view?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);

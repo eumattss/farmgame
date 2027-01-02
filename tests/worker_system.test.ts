@@ -23,7 +23,7 @@ describe("WorkerSystem — Trabalhadores por Galpão (até 3 casas · 2 por casa
     const workers = new WorkerSystem(ctx.event_bus, ctx.game_state, grid, farming);
 
     ctx.game_state.add_money(30000, "test");
-    ctx.game_state.add_xp(450, "test"); // Nv. 4
+    ctx.game_state.unlock_stage_up_to(5); // Libera Galpão e Trabalhadores
 
     expect(workers.hire_worker("farmhand").ok).toBe(false);
 
@@ -64,11 +64,12 @@ describe("WorkerSystem — Trabalhadores por Galpão (até 3 casas · 2 por casa
     const workers = new WorkerSystem(ctx.event_bus, ctx.game_state, grid, farming);
 
     ctx.game_state.add_money(20000, "test");
+    ctx.game_state.unlock_stage_up_to(5);
     clear_area(grid, 2, -7, 5, 4);
     clear_area(grid, 3, -2, 4, 4);
     expect(grid.place_building(2, -7, "farm_house").ok).toBe(true);
     expect(grid.place_building(3, -2, "silo").ok).toBe(true);
-    expect(grid.get_storage_status().capacity).toBe(100);
+    expect(grid.get_storage_status().capacity).toBe(120);
 
     clear_area(grid, -3, -3, 4, 4);
     expect(grid.plow_rect(-3, -3, -2, -3).ok).toBe(true);
@@ -76,10 +77,10 @@ describe("WorkerSystem — Trabalhadores por Galpão (até 3 casas · 2 por casa
     expect(farming.apply_field_upgrade_rect(-3, -3, -2, -3, "sprinkler_1").ok).toBe(true);
 
     farming.perform_tile_action(-3, -3, "prepare");
-    farming.perform_tile_action(-3, -3, "plant", "lettuce");
-    farming.tick(95);
+    farming.perform_tile_action(-3, -3, "plant", "hay");
+    farming.tick(75);
     farming.perform_tile_action(-2, -3, "prepare");
-    farming.perform_tile_action(-2, -3, "plant", "lettuce");
+    farming.perform_tile_action(-2, -3, "plant", "hay");
 
     expect(farming.get_zone_at(-3, -3)?.phase).toBe("growing");
 
@@ -99,7 +100,7 @@ describe("WorkerSystem — Trabalhadores por Galpão (até 3 casas · 2 por casa
       workers.tick(0.25);
     }
 
-    expect(ctx.game_state.get_item_amount("lettuce")).toBe(2);
+    expect(ctx.game_state.get_item_amount("hay")).toBe(2);
     let raw_left = 0;
     for (const cell of grid.get_all_cells()) {
       if (cell.surface === "farmland_raw") raw_left += 1;

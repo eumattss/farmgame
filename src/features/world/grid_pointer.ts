@@ -27,6 +27,7 @@ export class GridPointer {
   private pending_right_click = false;
   private screen_x = 0;
   private screen_y = 0;
+  private last_pointer_type: "mouse" | "touch" | "pen" = "mouse";
 
   // Rastreamento multi-touch (pinça de zoom + long-press como botão direito).
   private readonly active_touches = new Map<number, { x: number; y: number }>();
@@ -65,6 +66,7 @@ export class GridPointer {
 
     this.on_move = (e) => {
       if (e.pointerType === "touch") {
+        this.last_pointer_type = "touch";
         if (this.active_touches.has(e.pointerId)) {
           this.active_touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }
@@ -95,11 +97,15 @@ export class GridPointer {
         }
       }
 
+      if (e.pointerType === "mouse" || e.pointerType === "pen") {
+        this.last_pointer_type = e.pointerType;
+      }
       update_coords(e.clientX, e.clientY);
     };
 
     this.on_down = (e) => {
       if (e.pointerType === "touch") {
+        this.last_pointer_type = "touch";
         this.active_touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this.active_touches.size >= 2) {
           clear_long_press();
@@ -135,6 +141,9 @@ export class GridPointer {
         return;
       }
 
+      if (e.pointerType === "mouse" || e.pointerType === "pen") {
+        this.last_pointer_type = e.pointerType;
+      }
       update_coords(e.clientX, e.clientY);
       if (e.button === 0) {
         this.mouse_down = true;
@@ -220,6 +229,10 @@ export class GridPointer {
 
   is_dragging(): boolean {
     return this.mouse_down;
+  }
+
+  is_touch_input(): boolean {
+    return this.last_pointer_type === "touch";
   }
 
   get_screen_position(): { x: number; y: number } {

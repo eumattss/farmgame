@@ -1,6 +1,7 @@
 import type { EventBus } from "../../core/event_bus";
 import type { GameState } from "../../core/game_state";
 import type { CropId } from "../../data/crops/crop_catalog";
+import { get_unlock_requirement_label } from "../../data/progression/unlock_stages";
 import {
   IMPLEMENT_CATALOG,
   IMPLEMENT_KIND_IDS,
@@ -228,12 +229,12 @@ export class VehicleSystem {
       if (
         existing.level < def.max_level &&
         def.upgrade_cost !== undefined &&
-        def.upgrade_unlock_level !== undefined
+        def.upgrade_unlock_stage !== undefined
       ) {
-        if (this.game_state.get_level() < def.upgrade_unlock_level) {
+        if (this.game_state.get_unlock_stage() < def.upgrade_unlock_stage) {
           return {
             ok: false,
-            reason: `Upgrade Nv. 2 requer Nível ${def.upgrade_unlock_level}`,
+            reason: get_unlock_requirement_label(def.upgrade_unlock_stage),
           };
         }
         if (this.game_state.get_money() < def.upgrade_cost) {
@@ -251,8 +252,11 @@ export class VehicleSystem {
       return { ok: false, reason: `Você já possui ${def.name}` };
     }
 
-    if (this.game_state.get_level() < def.unlock_level) {
-      return { ok: false, reason: `Requer Nível ${def.unlock_level}` };
+    if (this.game_state.get_unlock_stage() < def.unlock_stage) {
+      return {
+        ok: false,
+        reason: get_unlock_requirement_label(def.unlock_stage),
+      };
     }
     if (def.requires_garage_slot) {
       const slots = this.world_grid.get_total_vehicle_slots();
@@ -325,10 +329,10 @@ export class VehicleSystem {
     }
 
     if (current_level === 1) {
-      if (this.game_state.get_level() < def.upgrade_unlock_level) {
+      if (this.game_state.get_unlock_stage() < def.upgrade_unlock_stage) {
         return {
           ok: false,
-          reason: `Upgrade Nv. 2 requer Nível ${def.upgrade_unlock_level}`,
+          reason: get_unlock_requirement_label(def.upgrade_unlock_stage),
         };
       }
       if (this.game_state.get_money() < def.upgrade_cost) {
@@ -346,8 +350,11 @@ export class VehicleSystem {
       return { ok: true, upgraded: true, level: 2 };
     }
 
-    if (this.game_state.get_level() < def.unlock_level) {
-      return { ok: false, reason: `Requer Nível ${def.unlock_level}` };
+    if (this.game_state.get_unlock_stage() < def.unlock_stage) {
+      return {
+        ok: false,
+        reason: get_unlock_requirement_label(def.unlock_stage),
+      };
     }
     if (this.game_state.get_money() < def.cost) {
       return {

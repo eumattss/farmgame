@@ -16,7 +16,7 @@ import type { StoredFarmItemId } from "../../features/world/world_grid";
 import { create_stylized_material } from "../materials/stylized_pbr";
 
 const CARRY_ITEM_COLORS: Readonly<Record<StoredFarmItemId, number>> = {
-  lettuce: 0x62c44d,
+  hay: 0x76b843,
   corn: 0xf5cc2f,
   wheat: 0xe3b136,
   soy: 0xc9b465,

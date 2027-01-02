@@ -125,10 +125,15 @@ export function VehicleRadialWheel({
     >
       <svg
         className="radial-wheel-svg"
-        viewBox="0 0 224 114"
-        width="224"
-        height="114"
+        viewBox="0 0 232 116"
+        width="232"
+        height="116"
       >
+        <path
+          d={`M ${CX + 4 - (R_OUT + 6)} ${CY + 4} A ${R_OUT + 6} ${R_OUT + 6} 0 0 1 ${CX + 4 + (R_OUT + 6)} ${CY + 4} Z`}
+          className="radial-wood-rim"
+        />
+        <g transform="translate(4, 4)">
         {is_tractor ? (
           TRACTOR_SLICES.map((slice) => {
             const owned = implement_levels[slice.id] > 0;
@@ -139,11 +144,17 @@ export function VehicleRadialWheel({
             const mid_deg = (slice.start_deg + slice.end_deg) * 0.5;
             const icon_pos = polar(CX, CY, (R_OUT + R_IN) * 0.5 + 3, mid_deg);
             const key_pos = polar(CX, CY, R_IN + 12, mid_deg);
+            const theme_cls =
+              slice.id === "plow_impl"
+                ? "slice-prepare"
+                : slice.id === "seeder_impl"
+                  ? "slice-plant"
+                  : "slice-fertilize";
 
             return (
               <g
                 key={slice.id}
-                className={`radial-slice ${is_active ? "is-active" : ""} ${
+                className={`radial-slice ${theme_cls} ${is_active ? "is-active" : ""} ${
                   owned ? "" : "is-disabled"
                 }`}
                 role="button"
@@ -175,7 +186,7 @@ export function VehicleRadialWheel({
           })
         ) : (
           <g
-            className={`radial-slice ${vehicle.work_engaged ? "is-active" : ""}`}
+            className={`radial-slice slice-harvest ${vehicle.work_engaged ? "is-active" : ""}`}
             role="button"
             tabIndex={-1}
             aria-label="1 Colher"
@@ -205,6 +216,7 @@ export function VehicleRadialWheel({
           d={`M ${CX - R_IN} ${CY} A ${R_IN} ${R_IN} 0 0 1 ${CX + R_IN} ${CY} Z`}
           className="radial-hub-svg-bg"
         />
+        </g>
       </svg>
 
       <div className="radial-hub-content">

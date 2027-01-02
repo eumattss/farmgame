@@ -42,7 +42,7 @@ export function find_farmhand_field_task(
     const can_plant_zone =
       auto_plant &&
       zone.auto_replant &&
-      game_state.get_level() >= CROP_CATALOG[zone_crop].unlock_level &&
+      game_state.get_unlock_stage() >= CROP_CATALOG[zone_crop].unlock_stage &&
       game_state.get_money() >= CROP_CATALOG[zone_crop].seed_cost;
 
     const can_fertilize_zone =

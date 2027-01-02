@@ -311,14 +311,16 @@ export function BuildShopItemIcon({
       </svg>
     );
   }
-  if (icon_id === "seed_lettuce") {
+  if (icon_id === "seed_hay") {
     return (
       <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <ellipse cx="22" cy="36" rx="11" ry="10" fill="#4f9e3e" stroke="#2c6621" strokeWidth="2" />
-        <ellipse cx="42" cy="36" rx="11" ry="10" fill="#4f9e3e" stroke="#2c6621" strokeWidth="2" />
-        <ellipse cx="32" cy="28" rx="12" ry="10" fill="#6cc452" stroke="#2c6621" strokeWidth="2" />
-        <ellipse cx="32" cy="40" rx="13" ry="11" fill="#7fd663" stroke="#2c6621" strokeWidth="2" />
-        <circle cx="32" cy="35" r="7" fill="#c2f29b" stroke="#4f9e3e" strokeWidth="1.6" />
+        {/* Feixe estilizado de capim/feno fresco amarrado */}
+        <path d="M26 50C20 38 16 24 20 14C24 22 27 32 30 48" fill="#5fb344" stroke="#2d6621" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M38 50C44 38 48 24 44 14C40 22 37 32 34 48" fill="#5fb344" stroke="#2d6621" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M32 52C28 36 28 20 32 10C36 20 36 36 32 52Z" fill="#7acc52" stroke="#2d6621" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M22 26L18 16M42 26L46 16M32 22V11" stroke="#e5c85c" strokeWidth="2.4" strokeLinecap="round" />
+        {/* Corda de amarração do feixe */}
+        <rect x="21" y="36" width="22" height="5.5" rx="2.6" fill="#d9a145" stroke="#7c4f15" strokeWidth="1.8" />
       </svg>
     );
   }
@@ -329,6 +331,34 @@ export function BuildShopItemIcon({
         <circle cx="24" cy="40" r="4.8" fill="#e8cf7a" stroke="#8f7224" strokeWidth="1.6" />
         <circle cx="33" cy="32" r="4.8" fill="#e8cf7a" stroke="#8f7224" strokeWidth="1.6" />
         <circle cx="41" cy="24" r="4.4" fill="#e8cf7a" stroke="#8f7224" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (icon_id === "product_egg") {
+    return (
+      <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        {/* Ninho de palha rústico com 2 ovos frescos */}
+        <ellipse cx="32" cy="46" rx="22" ry="9" fill="#d9a145" stroke="#7c4f15" strokeWidth="2.2" />
+        <ellipse cx="32" cy="43" rx="17" ry="5.5" fill="#edd079" />
+        <ellipse cx="25" cy="31" rx="9" ry="12" transform="rotate(-10 25 31)" fill="#fffaf0" stroke="#9c6a2b" strokeWidth="2.2" />
+        <ellipse cx="39" cy="33" rx="9" ry="12" transform="rotate(12 39 33)" fill="#fef3c7" stroke="#9c6a2b" strokeWidth="2.2" />
+        <ellipse cx="23" cy="27" rx="2.3" ry="3.8" transform="rotate(-10 23 27)" fill="#ffffff" />
+      </svg>
+    );
+  }
+  if (icon_id === "chicken_coop") {
+    return (
+      <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        {/* Casinha do galinheiro + telhado vermelho + galinha branca na frente */}
+        <rect x="10" y="46" width="44" height="7" rx="2.5" fill="#c9a574" stroke="#6b4b25" strokeWidth="2" />
+        <rect x="15" y="25" width="30" height="21" rx="2" fill="#b47946" stroke="#53351a" strokeWidth="2" />
+        <path d="M11 27L30 13L49 27H11Z" fill="#c94a38" stroke="#6e2318" strokeWidth="2.2" strokeLinejoin="round" />
+        <rect x="24" y="33" width="9" height="13" rx="1.5" fill="#4a2e19" />
+        {/* Galinha estilizada no pátio */}
+        <ellipse cx="44" cy="44" rx="7.5" ry="6" fill="#fffaf0" stroke="#7c5229" strokeWidth="1.8" />
+        <circle cx="49" cy="37.5" r="4.2" fill="#fffaf0" stroke="#7c5229" strokeWidth="1.8" />
+        <path d="M47 33C48 30.5 51 30.5 51.5 33.5" stroke="#dc2626" strokeWidth="2.5" strokeLinecap="round" />
+        <path d="M53 38L56.5 39L53 40.5Z" fill="#f59e0b" />
       </svg>
     );
   }

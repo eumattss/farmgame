@@ -12,13 +12,13 @@ describe("Field Upgrades (Irrigador Automático + Adubo 2×) & Farm Cosmetics", 
     const grid = new WorldGrid(ctx.event_bus, ctx.game_state);
     const farming = new FarmingSystem(ctx.event_bus, ctx.game_state, grid);
 
-    // Cria um novo campo 2×2 em (4..5, 2..3) (sem irrigador inicial) e planta Alface em (4, 2) e (5, 2).
+    // Cria um novo campo 2×2 em (4..5, 2..3) (sem irrigador inicial) e planta Capim em (4, 2) e (5, 2).
     expect(grid.plow_rect(4, 2, 5, 3).ok).toBe(true);
     farming.rebuild_zones();
     farming.perform_tile_action(4, 2, "prepare");
     farming.perform_tile_action(5, 2, "prepare");
-    farming.perform_tile_action(4, 2, "plant", "lettuce");
-    farming.perform_tile_action(5, 2, "plant", "lettuce");
+    farming.perform_tile_action(4, 2, "plant", "hay");
+    farming.perform_tile_action(5, 2, "plant", "hay");
 
     // 1. Irrigador Automático (nível único) em (4..5, 2).
     const sp1 = farming.apply_field_upgrade_rect(4, 2, 5, 2, "sprinkler_1");
@@ -34,22 +34,22 @@ describe("Field Upgrades (Irrigador Automático + Adubo 2×) & Farm Cosmetics", 
       before_fert - 2 * FIELD_UPGRADE_CATALOG.fertilizer.cost_per_tile
     );
 
-    // 3. Com Irrigador Automático, Alface (90s) amadurece automaticamente.
-    farming.tick(91);
+    // 3. Com Irrigador Automático, Capim (70s) amadurece automaticamente.
+    farming.tick(72);
     expect(farming.get_crop_at(4, 2)?.ready).toBe(true);
     expect(farming.get_crop_at(5, 2)?.ready).toBe(true);
 
     // 4. Colher adubado rende 2 unidades (2×) e solo volta para "farmland_raw".
     const h1 = farming.perform_tile_action(4, 2, "harvest");
     expect(h1.action).toBe("harvest");
-    expect(ctx.game_state.get_item_amount("lettuce")).toBe(2);
+    expect(ctx.game_state.get_item_amount("hay")).toBe(2);
     expect(grid.get_cell(4, 2)?.surface).toBe("farmland_raw");
 
-    // 5. Ordem progressiva das 4 culturas: Alface (1) -> Milho (2) -> Trigo (3) -> Soja (4).
-    expect(CROP_CATALOG.lettuce.unlock_level).toBe(1);
-    expect(CROP_CATALOG.corn.unlock_level).toBe(2);
-    expect(CROP_CATALOG.wheat.unlock_level).toBe(3);
-    expect(CROP_CATALOG.soy.unlock_level).toBe(4);
+    // 5. Ordem progressiva dos estágios das 4 culturas: Capim -> Milho -> Trigo -> Soja.
+    expect(CROP_CATALOG.hay.unlock_stage).toBe(1);
+    expect(CROP_CATALOG.corn.unlock_stage).toBe(2);
+    expect(CROP_CATALOG.wheat.unlock_stage).toBe(6);
+    expect(CROP_CATALOG.soy.unlock_stage).toBe(8);
 
     ctx.dispose();
   });

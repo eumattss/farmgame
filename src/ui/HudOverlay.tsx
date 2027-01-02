@@ -7,16 +7,21 @@ import {
 import {
   CROP_CATALOG,
   CROP_IDS,
-  type CropId,
 } from "../data/crops/crop_catalog";
 import { DEFAULT_GAME_CONFIG } from "../data/game_config";
 import {
-  LEVEL_THRESHOLDS,
+  get_total_xp_for_level,
   type LevelProgressInfo,
 } from "../data/progression/progression_config";
+import {
+  get_unlock_requirement_label,
+  MAX_UNLOCK_STAGE,
+} from "../data/progression/unlock_stages";
 import { VEHICLE_CATALOG } from "../data/vehicles/vehicle_catalog";
+import type { LivestockSystem } from "../features/animals/livestock_system";
 import type {
   AvailableStockInfo,
+  MarketItemId,
   MarketSaleSystem,
 } from "../features/economy/market_sale_system";
 import type { TaskSystem } from "../features/progression/task_system";
@@ -43,6 +48,7 @@ import { VehicleRadialWheel } from "./VehicleRadialWheel";
 import { VirtualJoystick } from "./VirtualJoystick";
 import { WorkersModal } from "./WorkersModal";
 import "./hud.css";
+import "./hud_rural_theme.css";
 
 interface HudOverlayProps {
   readonly context: GameContext;
@@ -51,6 +57,7 @@ interface HudOverlayProps {
   readonly task_system: TaskSystem;
   readonly worker_system: WorkerSystem;
   readonly vehicle_system: VehicleSystem;
+  readonly livestock_system: LivestockSystem;
   readonly interaction: InteractionController;
   readonly on_dev_mature_all?: () => number;
   readonly on_dev_test_farm?: () => void;
@@ -90,6 +97,7 @@ export function HudOverlay({
   task_system,
   worker_system,
   vehicle_system,
+  livestock_system,
   interaction,
   on_dev_mature_all,
   on_dev_test_farm,
@@ -104,7 +112,39 @@ export function HudOverlay({
         "ontouchstart" in window
       : false
   );
+  const [is_portrait, set_is_portrait] = useState<boolean>(() =>
+    typeof window !== "undefined"
+      ? window.innerHeight > window.innerWidth
+      : false
+  );
+  const [portrait_dismissed, set_portrait_dismissed] = useState<boolean>(false);
   const [is_fullscreen, set_is_fullscreen] = useState<boolean>(false);
+
+  const try_enter_landscape_fullscreen = useCallback(() => {
+    const enter = async () => {
+      try {
+        if (
+          !document.fullscreenElement &&
+          typeof document.documentElement.requestFullscreen === "function"
+        ) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch {
+        // Ignora bloqueio de fullscreen em navegadores restritivos (ex.: iOS Safari).
+      }
+      try {
+        const ori = screen.orientation as ScreenOrientation & {
+          lock?: (orientation: string) => Promise<void>;
+        };
+        if (typeof ori?.lock === "function") {
+          await ori.lock("landscape");
+        }
+      } catch {
+        // Alguns navegadores móveis exigem rotação física do aparelho.
+      }
+    };
+    void enter();
+  }, []);
   const [money_pulse, set_money_pulse] = useState<number>(0);
   const [xp_pulse, set_xp_pulse] = useState<number>(0);
   const [money, set_money] = useState<number>(() => context.game_state.get_money());
@@ -120,6 +160,7 @@ export function HudOverlay({
   const [task_ver, set_task_ver] = useState<number>(0);
   const [worker_ver, set_worker_ver] = useState<number>(0);
   const [vehicle_ver, set_vehicle_ver] = useState<number>(0);
+  const [livestock_ver, set_livestock_ver] = useState<number>(0);
   const [time, set_time] = useState<TimeSnapshot>(() =>
     context.time_system.get_snapshot()
   );
@@ -140,6 +181,8 @@ export function HudOverlay({
       set_level_info(context.game_state.get_level_progress());
     });
     const bump_stock = () => set_stock_ver((v) => v + 1);
+    const off_stage = context.event_bus.on("stage_unlocked", bump_stock);
+    const off_weekly = context.event_bus.on("weekly_rank_up", bump_stock);
     const off_inv = context.event_bus.on("inventory_changed", bump_stock);
     const off_building = context.event_bus.on("building_placed", bump_stock);
     const off_tile = context.event_bus.on("tile_updated", bump_stock);
@@ -149,6 +192,9 @@ export function HudOverlay({
     );
     const off_vehicles = vehicle_system.subscribe(() =>
       set_vehicle_ver((v) => v + 1)
+    );
+    const off_livestock = livestock_system.subscribe(() =>
+      set_livestock_ver((v) => v + 1)
     );
     const off_time = context.event_bus.on("time_updated", (snapshot) => {
       set_time(snapshot);
@@ -168,25 +214,53 @@ export function HudOverlay({
     const on_fullscreen_change = () => {
       set_is_fullscreen(Boolean(document.fullscreenElement));
     };
+    const sync_orientation = () => {
+      const portrait = window.innerHeight > window.innerWidth;
+      set_is_portrait(portrait);
+      if (!portrait) {
+        set_portrait_dismissed(false);
+      }
+    };
     window.addEventListener("keydown", on_key_down);
     window.addEventListener("pointerdown", on_pointer_down, { passive: true });
+    window.addEventListener("resize", sync_orientation);
+    window.addEventListener("orientationchange", sync_orientation);
     document.addEventListener("fullscreenchange", on_fullscreen_change);
+
+    // Em PWA mobile instalado (display-mode: fullscreen/standalone), tenta travar paisagem na inicialização.
+    if (
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(display-mode: fullscreen)").matches ||
+        window.matchMedia?.("(display-mode: standalone)").matches)
+    ) {
+      const ori = screen.orientation as ScreenOrientation & {
+        lock?: (orientation: string) => Promise<void>;
+      };
+      if (typeof ori?.lock === "function") {
+        void ori.lock("landscape").catch(() => {});
+      }
+    }
     return () => {
       off_money();
       off_xp();
+      off_stage();
+      off_weekly();
       off_inv();
       off_building();
       off_tile();
       off_tasks();
       off_workers();
       off_vehicles();
+      off_livestock();
       off_time();
       off_ui();
       window.removeEventListener("keydown", on_key_down);
       window.removeEventListener("pointerdown", on_pointer_down);
+      window.removeEventListener("resize", sync_orientation);
+      window.removeEventListener("orientationchange", sync_orientation);
       document.removeEventListener("fullscreenchange", on_fullscreen_change);
     };
-  }, [context, interaction, task_system, worker_system, vehicle_system]);
+  }, [context, interaction, task_system, worker_system, vehicle_system, livestock_system]);
 
   // Atualiza posição 3D->2D do Status Rápido do Campo ou Silo via DOM ref (zero re-render).
   const inspected_zone = ui.inspected_zone;
@@ -256,6 +330,7 @@ export function HudOverlay({
   void task_ver;
   void worker_ver;
   void vehicle_ver;
+  void livestock_ver;
   const active_tasks = task_system.get_active_tasks();
   const workers = worker_system.get_workers();
   const max_worker_slots = world_grid.get_total_worker_slots();
@@ -272,6 +347,8 @@ export function HudOverlay({
     .get_placed_buildings()
     .some((b) => b.building_id === "garage");
   const silo_level = world_grid.get_silo_level();
+  const coop_snapshot = livestock_system.get_all_snapshots()[0] ?? null;
+  const coop_level = coop_snapshot?.level ?? 0;
   const next_silo_def =
     silo_level >= 1 && silo_level < SILO_UPGRADE_LEVELS.length
       ? SILO_UPGRADE_LEVELS[silo_level]!
@@ -287,19 +364,22 @@ export function HudOverlay({
   const can_afford_plot = selected_plot
     ? money >= ui.next_land_deed_cost
     : false;
-  const stock_by_crop: Record<CropId, AvailableStockInfo> = {
-    lettuce: market_sale.get_available_stock("lettuce"),
+  const stock_by_item: Record<MarketItemId, AvailableStockInfo> = {
+    hay: market_sale.get_available_stock("hay"),
     corn: market_sale.get_available_stock("corn"),
     wheat: market_sale.get_available_stock("wheat"),
     soy: market_sale.get_available_stock("soy"),
+    egg: market_sale.get_available_stock("egg"),
   };
   const total_harvest = context.game_state.get_total_stored_items();
   const total_cap = context.game_state.get_storage_capacity();
-  const global_stock_by_crop: Record<CropId, number> = {
-    lettuce: context.game_state.get_item_amount("lettuce"),
+  const unlock_stage = context.game_state.get_unlock_stage();
+  const global_stock_by_item: Record<MarketItemId, number> = {
+    hay: context.game_state.get_item_amount("hay"),
     corn: context.game_state.get_item_amount("corn"),
     wheat: context.game_state.get_item_amount("wheat"),
     soy: context.game_state.get_item_amount("soy"),
+    egg: context.game_state.get_item_amount("egg"),
   };
   const storage_ratio = total_harvest / Math.max(1, total_cap);
   const storage_state_class =
@@ -337,16 +417,16 @@ export function HudOverlay({
           onClick={() => interaction.toggle_status_modal()}
           title="Status da Fazenda"
         >
-          <span className="hud-level-circle">{level_info.level}</span>
+          <span className={`hud-level-circle tier-${level_info.tier}`}>
+            {level_info.level}
+          </span>
           <div className="hud-xp-bar-fat" aria-label="XP">
             <div
               className="hud-xp-fill-fat"
               style={{ width: `${Math.round(level_info.ratio * 100)}%` }}
             />
             <span className="hud-xp-bar-text">
-              {level_info.next_level_xp !== null
-                ? `${level_info.progress_in_level}/${level_info.required_for_next}`
-                : "MÁX"}
+              {level_info.progress_in_level}/{level_info.required_for_next}
             </span>
           </div>
         </button>
@@ -381,7 +461,7 @@ export function HudOverlay({
                 if (document.fullscreenElement) {
                   void document.exitFullscreen().catch(() => {});
                 } else {
-                  void document.documentElement.requestFullscreen().catch(() => {});
+                  try_enter_landscape_fullscreen();
                 }
               }}
             >
@@ -389,87 +469,9 @@ export function HudOverlay({
             </button>
           )}
         </div>
-
-        {import.meta.env.DEV && (
-          <div className="hud-pill hud-dev-pill">
-            <button
-              type="button"
-              className={`hud-dev-toggle ${dev_open ? "is-active" : ""}`}
-              onClick={() => set_dev_open((v) => !v)}
-              title="Ferramentas rápidas de teste (somente DEV)"
-            >
-              DEV
-            </button>
-            {dev_open && (
-              <div className="hud-dev-actions">
-                <button
-                  type="button"
-                  className="hud-dev-btn"
-                  onClick={() =>
-                    context.game_state.add_money(100_000, "dev_test_money")
-                  }
-                >
-                  +$ 100k
-                </button>
-                <button
-                  type="button"
-                  className="hud-dev-btn"
-                  disabled={level_info.next_level_xp === null}
-                  onClick={() => {
-                    if (level_info.next_level_xp !== null) {
-                      context.game_state.add_xp(
-                        Math.max(1, level_info.next_level_xp - level_info.xp),
-                        "dev_level_up"
-                      );
-                    }
-                  }}
-                >
-                  +1 Nv.
-                </button>
-                <button
-                  type="button"
-                  className="hud-dev-btn"
-                  disabled={level_info.level >= LEVEL_THRESHOLDS.length}
-                  onClick={() => {
-                    const max_xp =
-                      LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.length - 1] ?? 1400;
-                    if (level_info.xp < max_xp) {
-                      context.game_state.add_xp(
-                        max_xp - level_info.xp,
-                        "dev_max_level"
-                      );
-                    }
-                  }}
-                >
-                  Nv. 7
-                </button>
-                {on_dev_mature_all && (
-                  <button
-                    type="button"
-                    className="hud-dev-btn"
-                    onClick={() => on_dev_mature_all()}
-                    title="Amadurecer todas as plantações do mapa"
-                  >
-                    Madurar
-                  </button>
-                )}
-                {on_dev_test_farm && (
-                  <button
-                    type="button"
-                    className="hud-dev-btn"
-                    onClick={() => on_dev_test_farm()}
-                    title="Montar Fazenda Teste (4 lotes, 2 garagens, 2 galpões, 2 campos grandes e frota)"
-                  >
-                    Fazenda Teste
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* Topo direito: Silo só com barra indicadora + Dinheiro limpo (sem card de fundo) */}
+      {/* Topo direito: Silo + Dinheiro em acabamento tátil */}
       <div className="hud-group hud-group-right">
         {show_fps && (
           <span ref={fps_ref} className="hud-fps-badge">
@@ -519,18 +521,97 @@ export function HudOverlay({
 
       {ui.toast && <div className="hud-toast">{ui.toast}</div>}
 
-      {/* Micro-tarefas / Guia inicial no canto esquerdo */}
+      {/* Barra DEV discreta no canto inferior esquerdo (somente em ambiente DEV) */}
+      {import.meta.env.DEV && !is_touch_device && (
+        <div className="hud-dev-dock">
+          <div className={`hud-pill hud-dev-pill ${dev_open ? "is-open" : ""}`}>
+            <button
+              type="button"
+              className={`hud-dev-toggle ${dev_open ? "is-active" : ""}`}
+              onClick={() => set_dev_open((v) => !v)}
+              title="Ferramentas rápidas de teste (somente DEV)"
+            >
+              DEV
+            </button>
+            {dev_open && (
+              <div className="hud-dev-actions">
+                <button
+                  type="button"
+                  className="hud-dev-btn"
+                  onClick={() =>
+                    context.game_state.add_money(100_000, "dev_test_money")
+                  }
+                >
+                  +$ 100k
+                </button>
+                <button
+                  type="button"
+                  className="hud-dev-btn"
+                  onClick={() => {
+                    context.game_state.add_xp(
+                      Math.max(1, level_info.next_level_xp - level_info.xp),
+                      "dev_level_up"
+                    );
+                  }}
+                >
+                  +1 Nv.
+                </button>
+                <button
+                  type="button"
+                  className="hud-dev-btn"
+                  disabled={unlock_stage >= MAX_UNLOCK_STAGE}
+                  onClick={() => {
+                    context.game_state.unlock_stage_up_to(MAX_UNLOCK_STAGE);
+                    const lv7_xp = get_total_xp_for_level(7);
+                    if (level_info.xp < lv7_xp) {
+                      context.game_state.add_xp(
+                        lv7_xp - level_info.xp,
+                        "dev_max_level"
+                      );
+                    }
+                  }}
+                >
+                  Liberar Tudo
+                </button>
+                {on_dev_mature_all && (
+                  <button
+                    type="button"
+                    className="hud-dev-btn"
+                    onClick={() => on_dev_mature_all()}
+                    title="Amadurecer todas as plantações do mapa"
+                  >
+                    Madurar
+                  </button>
+                )}
+                {on_dev_test_farm && (
+                  <button
+                    type="button"
+                    className="hud-dev-btn"
+                    onClick={() => on_dev_test_farm()}
+                    title="Montar Fazenda Teste"
+                  >
+                    Fazenda Teste
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Micro-tarefas / Trilha em 4 Atos + Contratos Infinitos */}
       {ui.mode === "play" && (
         <MicroTasksWidget
           tasks={active_tasks}
           on_claim={(task_id) => task_system.claim_task(task_id)}
+          on_skip={(task_id) => task_system.skip_contract(task_id)}
         />
       )}
 
-      {/* Joystick virtual analógico no canto inferior esquerdo (apenas em telas touch) */}
+      {/* Joystick virtual analógico no canto inferior esquerdo (mobile: Modo Jogar e Modo Construção c/ loja fechada) */}
       {is_touch_device &&
         on_virtual_move &&
-        ui.mode === "play" &&
+        (ui.mode === "play" || (ui.mode === "build" && !ui.shop_drawer_open)) &&
         !ui.stall_modal_open &&
         !ui.status_modal_open &&
         !ui.workers_modal_open &&
@@ -542,6 +623,62 @@ export function HudOverlay({
             on_move={on_virtual_move}
           />
         )}
+
+      {/* Aviso de orientação horizontal em dispositivos móveis (PWA / navegador) */}
+      {is_touch_device && is_portrait && !portrait_dismissed && (
+        <div
+          className="hud-rotate-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Gire para a horizontal"
+        >
+          <div className="ui-panel hud-rotate-card">
+            <div className="hud-rotate-phone-icon" aria-hidden="true">
+              <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
+                <rect
+                  x="19"
+                  y="10"
+                  width="26"
+                  height="44"
+                  rx="5"
+                  fill="#fff9ec"
+                  stroke="#5a361a"
+                  strokeWidth="3"
+                />
+                <circle cx="32" cy="47" r="2.5" fill="#7c4f2b" />
+                <path
+                  d="M49 20C54 26 54 36 49 42M49 42L46 36M49 42L55 39"
+                  stroke="#4d8f34"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+            <strong>Gire o celular para a horizontal</strong>
+            <p>
+              Game Fazenda foi pensado para jogar deitado, com mais visão da
+              lavoura e controles confortáveis.
+            </p>
+            <div className="hud-rotate-actions">
+              <button
+                type="button"
+                className="ui-btn ui-btn-primary"
+                onClick={try_enter_landscape_fullscreen}
+              >
+                Tela Cheia Horizontal
+              </button>
+              <button
+                type="button"
+                className="ui-btn"
+                onClick={() => set_portrait_dismissed(true)}
+              >
+                Continuar assim
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Painel interativo ancorado em 3D sobre o Campo (Botão Direito) */}
       {inspected_zone && ui.mode === "play" && !selected_plot && (
@@ -591,7 +728,7 @@ export function HudOverlay({
             <div className="hud-pin-btn-row" role="group" aria-label="Cultura do campo">
               {CROP_IDS.map((cid) => {
                 const cdef = CROP_CATALOG[cid];
-                const locked = level_info.level < cdef.unlock_level;
+                const locked = unlock_stage < cdef.unlock_stage;
                 return (
                   <button
                     key={cid}
@@ -605,7 +742,7 @@ export function HudOverlay({
                     }
                     title={
                       locked
-                        ? `${cdef.name} (Nv. ${cdef.unlock_level})`
+                        ? `${cdef.name}: ${get_unlock_requirement_label(cdef.unlock_stage)}`
                         : `Definir ${cdef.name} para ${inspected_zone.label}`
                     }
                   >
@@ -643,16 +780,17 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Status ancorado em 3D sobre Prédios e Silo (Botão Direito) */}
+      {/* Status ancorado em 3D sobre Prédios, Galinheiro e Silo */}
       {inspected_building && ui.mode === "play" && !selected_plot && (
         <div
           ref={building_pin_ref}
           className={`hud-field-pin ${
-            inspected_building.building_id === "silo" && next_silo_def
+            (inspected_building.building_id === "silo" && next_silo_def) ||
+            inspected_building.livestock !== null
               ? "is-interactive"
               : ""
           }`}
-          role="status"
+          role="dialog"
           aria-label={inspected_building.name}
         >
           <div className="hud-field-pin-head">
@@ -661,7 +799,101 @@ export function HudOverlay({
               {inspected_building.width}×{inspected_building.height} m
             </span>
           </div>
-          {inspected_building.building_id === "silo" ? (
+          {inspected_building.livestock ? (() => {
+            const live =
+              livestock_system.get_snapshot(inspected_building.instance_id) ??
+              inspected_building.livestock;
+            const feed_in_stock = context.game_state.get_item_amount(live.feed_crop);
+            const can_feed =
+              feed_in_stock > 0 && live.feed_stored < live.feed_capacity;
+            const can_collect = live.ready_output > 0;
+            const next_lv = live.next_level_def;
+            const upgrade_locked =
+              next_lv !== null && unlock_stage < next_lv.unlock_stage;
+            const can_upgrade =
+              next_lv !== null && !upgrade_locked && money >= next_lv.cost;
+            const status_text =
+              live.state === "ready_full"
+                ? "Cesta cheia · Recolha!"
+                : live.state === "producing"
+                  ? `Produzindo (${Math.round(live.cycle_ratio * 100)}%)`
+                  : `Sem ${live.feed_crop_name}`;
+
+            return (
+              <>
+                <div className="hud-field-pin-bar">
+                  <div
+                    className="hud-field-pin-fill"
+                    style={{
+                      width: `${
+                        live.state === "ready_full"
+                          ? 100
+                          : Math.round(live.cycle_ratio * 100)
+                      }%`,
+                    }}
+                  />
+                </div>
+                <div className="hud-field-pin-stats">
+                  <span>{status_text}</span>
+                  <span>
+                    Cocho: {live.feed_stored}/{live.feed_capacity} {live.feed_crop_name}
+                  </span>
+                  <span className={can_collect ? "is-ready" : ""}>
+                    Cesta: {live.ready_output}/{live.output_capacity}{" "}
+                    {live.output_product_name}
+                  </span>
+                </div>
+                <div className="hud-pin-controls">
+                  <div className="hud-pin-btn-row">
+                    <button
+                      type="button"
+                      className={`worker-mini-btn ${can_feed ? "is-active" : ""}`}
+                      disabled={!can_feed}
+                      onClick={() =>
+                        interaction.feed_livestock_from_ui(live.instance_id)
+                      }
+                      title={`Seu estoque: ${feed_in_stock} ${live.feed_crop_name}`}
+                    >
+                      Alimentar ({feed_in_stock} {live.feed_crop_name})
+                    </button>
+                    <button
+                      type="button"
+                      className={`worker-mini-btn ${
+                        can_collect ? "is-gold-action" : ""
+                      }`}
+                      disabled={!can_collect}
+                      onClick={() =>
+                        interaction.collect_livestock_from_ui(live.instance_id)
+                      }
+                    >
+                      {can_collect
+                        ? `Recolher +${live.ready_output} ${live.output_product_name}`
+                        : `Sem ${live.output_product_name}`}
+                    </button>
+                  </div>
+                  {next_lv && (
+                    <button
+                      type="button"
+                      className="worker-mini-btn is-active"
+                      disabled={!can_upgrade}
+                      title={
+                        upgrade_locked
+                          ? get_unlock_requirement_label(next_lv.unlock_stage)
+                          : `Evoluir para ${next_lv.name} (${next_lv.output_per_cycle} ${live.output_product_name}/ciclo)`
+                      }
+                      onClick={() =>
+                        interaction.upgrade_livestock_from_ui(live.instance_id)
+                      }
+                    >
+                      {upgrade_locked
+                        ? `Nv.${next_lv.level} (Via Missão)`
+                        : `Melhorar Nv.${next_lv.level} (${next_lv.output_per_cycle} ${live.output_product_name}) · $ ${next_lv.cost.toLocaleString("pt-BR")}`}
+                    </button>
+                  )}
+                </div>
+              </>
+            );
+          })() : inspected_building.building_id === "silo" ? (
             <>
               <div className="hud-field-pin-stats">
                 <span>
@@ -674,13 +906,18 @@ export function HudOverlay({
                     type="button"
                     className="worker-mini-btn is-active"
                     disabled={
-                      level_info.level < next_silo_def.unlock_level ||
+                      unlock_stage < next_silo_def.unlock_stage ||
                       money < next_silo_def.cost
+                    }
+                    title={
+                      unlock_stage < next_silo_def.unlock_stage
+                        ? get_unlock_requirement_label(next_silo_def.unlock_stage)
+                        : undefined
                     }
                     onClick={() => interaction.upgrade_silo_from_ui()}
                   >
-                    {level_info.level < next_silo_def.unlock_level
-                      ? `Nv.${next_silo_def.level} (Req. Nv.${next_silo_def.unlock_level})`
+                    {unlock_stage < next_silo_def.unlock_stage
+                      ? `Nv.${next_silo_def.level} (Via Missão)`
                       : `Melhorar Nv.${next_silo_def.level} (${
                           DEFAULT_GAME_CONFIG.base_storage_capacity +
                           next_silo_def.storage_bonus
@@ -717,7 +954,7 @@ export function HudOverlay({
           {CROP_IDS.map((cid) => {
             const def = CROP_CATALOG[cid];
             const is_current = ui.selected_crop === cid;
-            const is_locked = level_info.level < def.unlock_level;
+            const is_locked = unlock_stage < def.unlock_stage;
             return (
               <button
                 key={cid}
@@ -727,13 +964,14 @@ export function HudOverlay({
                 className={`hud-dropdown-item ${is_current ? "is-selected" : ""} ${
                   is_locked ? "is-locked" : ""
                 }`}
+                title={is_locked ? get_unlock_requirement_label(def.unlock_stage) : undefined}
                 onClick={() => interaction.select_crop(cid)}
               >
                 <strong>{def.name}</strong>
                 <span>
                   {is_locked
-                    ? `Nv. ${def.unlock_level}`
-                    : `$ ${def.seed_cost} · ${Math.floor(def.grow_seconds / 60)}h${String(def.grow_seconds % 60).padStart(2, "0")}`}
+                    ? "Via Missão"
+                    : `$ ${def.seed_cost} · ${Math.floor(def.grow_seconds / 60)}m${String(def.grow_seconds % 60).padStart(2, "0")}`}
                 </span>
               </button>
             );
@@ -819,9 +1057,9 @@ export function HudOverlay({
         <StorageModal
           total_used={total_harvest}
           total_cap={total_cap}
-          stock_by_crop={global_stock_by_crop}
+          stock_by_item={global_stock_by_item}
           silo_level={silo_level}
-          player_level={level_info.level}
+          unlock_stage={unlock_stage}
           money={money}
           on_upgrade_silo={() => interaction.upgrade_silo_from_ui()}
           on_close={() => interaction.close_panels()}
@@ -834,7 +1072,7 @@ export function HudOverlay({
           max_slots={max_worker_slots}
           daily_wages={worker_system.get_total_daily_wages()}
           money={money}
-          level={level_info.level}
+          unlock_stage={unlock_stage}
           on_hire={(role, house_id) => interaction.hire_worker(role, house_id)}
           on_fire={(id) => interaction.fire_worker(id)}
           on_assign_zone={(id, zid) =>
@@ -845,10 +1083,13 @@ export function HudOverlay({
         />
       ) : ui.stall_modal_open ? (
         <RoadsideStallModal
-          stock_by_crop={stock_by_crop}
-          featured_crop={market_sale.get_featured_crop()}
-          get_effective_price={(cid) => market_sale.get_effective_sell_price(cid)}
-          on_sell_crop={(cid) => interaction.sell_crop_at_stall(cid)}
+          stock_by_item={stock_by_item}
+          featured_item={market_sale.get_featured_item()}
+          unlock_stage={unlock_stage}
+          get_effective_price={(id) =>
+            market_sale.get_effective_item_sell_price(id)
+          }
+          on_sell_item={(id) => interaction.sell_item_at_stall(id)}
           on_sell_all={() => interaction.sell_all_at_stall()}
           on_close={() => interaction.close_panels()}
         />
@@ -884,13 +1125,16 @@ export function HudOverlay({
           active_tool={ui.build_tool}
           build_rotation={ui.build_rotation}
           moving_building_name={ui.moving_building_name}
+          pending_build={ui.pending_build}
+          is_touch_device={is_touch_device}
           drawer_open={ui.shop_drawer_open}
           money={money}
-          level={level_info.level}
+          unlock_stage={unlock_stage}
           next_land_deed_cost={ui.next_land_deed_cost}
           has_garage={has_garage}
           house_count={worker_houses.length}
           silo_level={silo_level}
+          coop_level={coop_level}
           vehicle_levels={vehicle_levels}
           implement_levels={implement_levels}
           used_vehicle_slots={used_vehicle_slots}
@@ -899,9 +1143,12 @@ export function HudOverlay({
             interaction.set_build_tool(tool, close_drawer)
           }
           on_upgrade_silo={() => interaction.upgrade_silo_from_ui()}
+          on_upgrade_coop={() => interaction.upgrade_livestock_from_ui()}
           on_buy_vehicle={(kind) => interaction.purchase_vehicle_from_shop(kind)}
           on_buy_implement={(id) => interaction.purchase_implement_from_shop(id)}
           on_rotate_building={() => interaction.rotate_build_tool()}
+          on_confirm_pending_build={() => interaction.confirm_pending_build()}
+          on_cancel_pending_build={() => interaction.cancel_pending_build()}
           on_activate_move={() => interaction.activate_move_mode()}
           on_activate_demolish={() => interaction.activate_demolish_mode()}
           on_toggle_drawer={() => interaction.toggle_shop_drawer()}

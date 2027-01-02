@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { create_game_context } from "../src/core/game_context";
+import { MAX_UNLOCK_STAGE } from "../src/data/progression/unlock_stages";
 import {
   IMPLEMENT_CATALOG,
   VEHICLE_CATALOG,
@@ -28,7 +29,7 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     const vehicles = new VehicleSystem(ctx.event_bus, ctx.game_state, grid, farming);
 
     ctx.game_state.add_money(200000, "test");
-    ctx.game_state.add_xp(1400, "test"); // Nv. 7
+    ctx.game_state.unlock_stage_up_to(MAX_UNLOCK_STAGE);
 
     // Carrinho de golfe único (não ocupa vaga de garagem).
     expect(vehicles.purchase_vehicle("golf_cart").ok).toBe(true);
@@ -83,7 +84,7 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     const vehicles = new VehicleSystem(ctx.event_bus, ctx.game_state, grid, farming);
 
     ctx.game_state.add_money(100000, "test");
-    ctx.game_state.add_xp(500, "test");
+    ctx.game_state.unlock_stage_up_to(MAX_UNLOCK_STAGE);
     expect(grid.unlock_plot_by_purchase("plot_west").ok).toBe(true);
     clear_area(grid, -22, -7, 7, 14);
     expect(grid.place_building(-22, -7, "garage").ok).toBe(true);
@@ -95,7 +96,7 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     expect(vehicles.enter_vehicle_as_player(buy.vehicle_id!)).toBe(true);
     // Acelera em trânsito livre até velocidade de cruzeiro (~1.6s em pista livre).
     for (let i = 0; i < 16; i += 1) {
-      vehicles.step_player_vehicle({ x: 0, z: -1, sprint: false }, 0.1, "lettuce");
+      vehicles.step_player_vehicle({ x: 0, z: -1, sprint: false }, 0.1, "hay");
     }
     const free_speed = vehicles.get_player_vehicle()!.speed;
     expect(free_speed).toBeGreaterThan(VEHICLE_CATALOG.tractor.max_speed * 0.9);
@@ -103,7 +104,7 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     // Liga o implemento: velocidade desacelera suavemente para o limite de operação (sem bater na cerca).
     expect(vehicles.toggle_player_tractor_implement("plow_impl").engaged).toBe(true);
     for (let i = 0; i < 6; i += 1) {
-      vehicles.step_player_vehicle({ x: 0, z: -1, sprint: false }, 0.1, "lettuce");
+      vehicles.step_player_vehicle({ x: 0, z: -1, sprint: false }, 0.1, "hay");
     }
     const work_speed = vehicles.get_player_vehicle()!.speed;
     expect(work_speed).toBeLessThan(free_speed * 0.85);
@@ -125,15 +126,15 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     const vehicles = new VehicleSystem(ctx.event_bus, ctx.game_state, grid, farming);
 
     ctx.game_state.add_money(200000, "test");
-    ctx.game_state.add_xp(600, "test");
+    ctx.game_state.unlock_stage_up_to(MAX_UNLOCK_STAGE);
     expect(grid.unlock_plot_by_purchase("plot_west").ok).toBe(true);
     clear_area(grid, -22, -7, 7, 12);
     clear_area(grid, 3, -7, 4, 4);
     expect(grid.place_building(-22, -7, "garage").ok).toBe(true);
-    // Silo Principal Nv. 1 -> Nv. 2 amplia capacidade global para 250 un!
+    // Silo Principal Nv. 1 -> Nv. 2 amplia capacidade global para 350 un!
     expect(grid.place_building(3, -7, "silo").ok).toBe(true);
     expect(grid.upgrade_silo().ok).toBe(true);
-    expect(ctx.game_state.get_storage_capacity()).toBe(250);
+    expect(ctx.game_state.get_storage_capacity()).toBe(350);
 
     const harv = vehicles.purchase_vehicle("harvester");
     expect(harv.ok).toBe(true);
@@ -145,7 +146,7 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     for (let gx = cx - 1; gx <= cx + 1; gx += 1) {
       for (let gz = -1; gz <= 3; gz += 1) {
         farming.perform_tile_action(gx, gz, "prepare");
-        farming.perform_tile_action(gx, gz, "plant", "lettuce");
+        farming.perform_tile_action(gx, gz, "plant", "hay");
       }
     }
     farming.mature_all_crops();
@@ -153,11 +154,11 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     expect(vehicles.enter_vehicle_as_player(harv.vehicle_id!)).toBe(true);
     expect(vehicles.toggle_player_vehicle_work()).toBe(true);
 
-    // Dirige reto para o sul colhendo toda a faixa 3×5 = 15 alfaces direto pro estoque global!
+    // Dirige reto para o sul colhendo toda a faixa 3×5 = 15 capins direto pro estoque global!
     for (let i = 0; i < 36; i += 1) {
-      vehicles.step_player_vehicle({ x: 0, z: -1, sprint: false }, 0.1, "lettuce");
+      vehicles.step_player_vehicle({ x: 0, z: -1, sprint: false }, 0.1, "hay");
     }
-    expect(ctx.game_state.get_item_amount("lettuce")).toBe(15);
+    expect(ctx.game_state.get_item_amount("hay")).toBe(15);
 
     ctx.dispose();
   });
@@ -169,7 +170,7 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
     const vehicles = new VehicleSystem(ctx.event_bus, ctx.game_state, grid, farming);
 
     ctx.game_state.add_money(200000, "test");
-    ctx.game_state.add_xp(600, "test");
+    ctx.game_state.unlock_stage_up_to(MAX_UNLOCK_STAGE);
     expect(grid.unlock_plot_by_purchase("plot_west").ok).toBe(true);
     clear_area(grid, -22, -7, 7, 5);
     expect(grid.place_building(-22, -7, "garage").ok).toBe(true);
@@ -180,7 +181,7 @@ describe("VehicleSystem — Garagem Única, 1 Veículo por Tipo, Upgrades Nv.2 e
 
     expect(vehicles.enter_vehicle_as_player(tractor.vehicle_id!)).toBe(true);
     for (let i = 0; i < 40; i += 1) {
-      vehicles.step_player_vehicle({ x: -1, z: -1, sprint: false }, 0.1, "lettuce");
+      vehicles.step_player_vehicle({ x: -1, z: -1, sprint: false }, 0.1, "hay");
       const t_now = vehicles.get_vehicle(tractor.vehicle_id!)!;
       const h_now = vehicles.get_vehicle(harvester.vehicle_id!)!;
       expect(Math.hypot(t_now.x - h_now.x, t_now.z - h_now.z)).toBeGreaterThanOrEqual(1.65);

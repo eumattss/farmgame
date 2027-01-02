@@ -11,6 +11,7 @@ export interface VehicleDef {
   readonly short_label: string;
   readonly description: string;
   readonly cost: number;
+  readonly unlock_stage: number;
   readonly unlock_level: number;
   readonly requires_garage_slot: boolean;
   readonly max_speed: number;
@@ -32,6 +33,7 @@ export interface VehicleDef {
   readonly work_width_lv2?: number;
   readonly max_level: 1 | 2;
   readonly upgrade_cost?: number;
+  readonly upgrade_unlock_stage?: number;
   readonly upgrade_unlock_level?: number;
   readonly radius: number;
 }
@@ -42,10 +44,12 @@ export interface ImplementDef {
   readonly short_label: string;
   readonly description: string;
   readonly cost: number;
+  readonly unlock_stage: number;
   readonly unlock_level: number;
   readonly work_width: number;
   readonly work_width_lv2: number;
   readonly upgrade_cost: number;
+  readonly upgrade_unlock_stage: number;
   readonly upgrade_unlock_level: number;
   readonly action: "prepare" | "plant" | "fertilize";
 }
@@ -70,6 +74,7 @@ export const VEHICLE_CATALOG: Readonly<Record<VehicleKindId, VehicleDef>> =
       short_label: "Mobilidade",
       description: "Locomoção rápida pela fazenda (1 por fazenda, não ocupa vaga de garagem).",
       cost: 2400,
+      unlock_stage: 5,
       unlock_level: 2,
       requires_garage_slot: false,
       max_speed: 9.4,
@@ -96,7 +101,8 @@ export const VEHICLE_CATALOG: Readonly<Record<VehicleKindId, VehicleDef>> =
       name: "Trator Compacto",
       short_label: "Tração",
       description: "Puxa Arado, Semeadeira e Pulverizador (1 por fazenda).",
-      cost: 9500,
+      cost: 11500,
+      unlock_stage: 6,
       unlock_level: 3,
       requires_garage_slot: true,
       max_speed: 6.0,
@@ -123,7 +129,8 @@ export const VEHICLE_CATALOG: Readonly<Record<VehicleKindId, VehicleDef>> =
       name: "Colheitadeira",
       short_label: "3 → 4 linhas",
       description: "Colhe 3 linhas no Nv. 1 e 4 linhas no Nv. 2. Grãos vão direto para o estoque geral.",
-      cost: 28000,
+      cost: 32000,
+      unlock_stage: 8,
       unlock_level: 4,
       requires_garage_slot: true,
       max_speed: 4.8,
@@ -144,7 +151,8 @@ export const VEHICLE_CATALOG: Readonly<Record<VehicleKindId, VehicleDef>> =
       work_width: 3,
       work_width_lv2: 4,
       max_level: 2,
-      upgrade_cost: 22000,
+      upgrade_cost: 28000,
+      upgrade_unlock_stage: 8,
       upgrade_unlock_level: 5,
       radius: 1.12,
     },
@@ -158,10 +166,12 @@ export const IMPLEMENT_CATALOG: Readonly<Record<ImplementKindId, ImplementDef>> 
       short_label: "3 → 4 linhas",
       description: "Prepara 3 linhas no Nv. 1 e 4 linhas no Nv. 2 acoplado ao Trator.",
       cost: 2800,
+      unlock_stage: 6,
       unlock_level: 3,
       work_width: 3,
       work_width_lv2: 4,
-      upgrade_cost: 3800,
+      upgrade_cost: 5200,
+      upgrade_unlock_stage: 7,
       upgrade_unlock_level: 4,
       action: "prepare",
     },
@@ -170,11 +180,13 @@ export const IMPLEMENT_CATALOG: Readonly<Record<ImplementKindId, ImplementDef>> 
       name: "Semeadeira",
       short_label: "3 → 4 linhas",
       description: "Planta 3 linhas no Nv. 1 e 4 linhas no Nv. 2 acoplada ao Trator.",
-      cost: 3600,
+      cost: 3400,
+      unlock_stage: 6,
       unlock_level: 3,
       work_width: 3,
       work_width_lv2: 4,
-      upgrade_cost: 4800,
+      upgrade_cost: 6400,
+      upgrade_unlock_stage: 7,
       upgrade_unlock_level: 4,
       action: "plant",
     },
@@ -184,10 +196,12 @@ export const IMPLEMENT_CATALOG: Readonly<Record<ImplementKindId, ImplementDef>> 
       short_label: "5 → 6 linhas",
       description: "Aplica Adubo (2× colheita) em 5 linhas no Nv. 1 e 6 linhas no Nv. 2.",
       cost: 4200,
+      unlock_stage: 7,
       unlock_level: 3,
       work_width: 5,
       work_width_lv2: 6,
-      upgrade_cost: 5600,
+      upgrade_cost: 7800,
+      upgrade_unlock_stage: 8,
       upgrade_unlock_level: 5,
       action: "fertilize",
     },

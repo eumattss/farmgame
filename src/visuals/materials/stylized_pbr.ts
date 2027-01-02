@@ -269,3 +269,137 @@ export function create_stubble_farmland_texture(): THREE.CanvasTexture {
   texture.wrapT = THREE.RepeatWrapping;
   return texture;
 }
+
+/**
+ * Faixa de borda orgânica (alpha suave) sem linhas retas:
+ * Tufinhos irregulares de grama abraçando suavemente a quina da lavoura.
+ * Orientação: v = 0 (dentro da lavoura) -> v = 1 (fora / grama).
+ */
+export function create_farmland_edge_texture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    ctx.clearRect(0, 0, w, h);
+
+    let seed = 1337;
+    const rand = (): number => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+
+    // Onda orgânica suave da grama (cor casada com o turf desbloqueado #82b74b) cobrindo a linha reta do tile.
+    const grass_tones = ["#82b74b", "#8bc052", "#78ad42", "#90c457"];
+    for (let i = 0; i < 86; i += 1) {
+      const x = rand() * w;
+      const y = 34 + rand() * 58;
+      const rx = 6 + rand() * 13;
+      const ry = 5 + rand() * 10;
+      const alpha_edge = Math.min(1, (y - 26) / 30) * Math.min(1, (h - y) / 34);
+      ctx.fillStyle = grass_tones[Math.floor(rand() * grass_tones.length)]!;
+      ctx.globalAlpha = Math.max(0.18, alpha_edge * 0.85);
+      for (const ox of [-w, 0, w]) {
+        ctx.beginPath();
+        ctx.ellipse(x + ox, y, rx, ry, (rand() - 0.5) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Sombra/terra macia pontilhada bem sutil só no meio (sem barra sólida reta!).
+    const dirt_tones = ["#724e2f", "#825d3a", "#664427"];
+    for (let i = 0; i < 42; i += 1) {
+      const x = rand() * w;
+      const y = 30 + rand() * 30;
+      const rx = 5 + rand() * 10;
+      const ry = 3 + rand() * 6;
+      ctx.fillStyle = dirt_tones[Math.floor(rand() * dirt_tones.length)]!;
+      ctx.globalAlpha = 0.28;
+      for (const ox of [-w, 0, w]) {
+        ctx.beginPath();
+        ctx.ellipse(x + ox, y, rx, ry, (rand() - 0.5) * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+/**
+ * Canto orgânico suave (sem linhas retas cruzadas) para vértices externos de campos de lavoura.
+ */
+export function create_farmland_corner_texture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+
+    let seed = 2027;
+    const rand = (): number => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    // Tufinhos macios de grama arredondando a quina externa sem barra sólida.
+    const grass_tones = ["#82b74b", "#8bc052", "#78ad42", "#90c457"];
+    for (let i = 0; i < 28; i += 1) {
+      const ang = rand() * (Math.PI * 0.5);
+      const dist = 16 + rand() * 62;
+      const x = Math.cos(ang) * dist;
+      const y = Math.sin(ang) * dist;
+      const r = 6 + rand() * 11;
+      const fade = Math.max(0.12, 1 - dist / (size * 0.92));
+      ctx.fillStyle = grass_tones[Math.floor(rand() * grass_tones.length)]!;
+      ctx.globalAlpha = fade * 0.78;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+/**
+ * Mancha radial orgânica de umidade no solo (evita quadrado escuro duro sob plantas irrigadas).
+ */
+export function create_wet_soil_radial_texture(): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+    const half = size * 0.5;
+    const grad = ctx.createRadialGradient(half, half, 6, half, half, half);
+    grad.addColorStop(0.0, "rgba(38, 21, 9, 0.52)");
+    grad.addColorStop(0.62, "rgba(38, 21, 9, 0.34)");
+    grad.addColorStop(0.9, "rgba(38, 21, 9, 0.12)");
+    grad.addColorStop(1.0, "rgba(38, 21, 9, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

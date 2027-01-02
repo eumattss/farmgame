@@ -72,9 +72,19 @@ export const FARMLAND_DEF: Readonly<FarmlandDef> = Object.freeze({
   cost_per_tile: 15,
 });
 
+/**
+ * Proteção anti-softlock no início do jogo (Nível 1):
+ * evita gastar todo o caixa em lavoura/irrigadores antes da 1ª colheita e venda.
+ */
+export const STARTER_GUARD_CONFIG = Object.freeze({
+  max_farmland_tiles_lv1: 16,
+  max_sprinklers_lv1: 16,
+  min_cash_reserve_lv1: 160,
+});
+
 export const LAND_DEED_CONFIG = Object.freeze({
   base_cost: 2200,
-  growth_factor: 1.28,
+  growth_factor: 1.19,
   round_step: 50,
 });
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BUILDING_CATALOG } from "../data/buildings/building_catalog";
 import { CROP_CATALOG } from "../data/crops/crop_catalog";
+import { get_unlock_requirement_label } from "../data/progression/unlock_stages";
 import {
   WORKER_ROLE_CATALOG,
   type WorkerRoleId,
@@ -17,7 +18,7 @@ interface WorkersModalProps {
   readonly max_slots: number;
   readonly daily_wages: number;
   readonly money: number;
-  readonly level: number;
+  readonly unlock_stage: number;
   readonly on_hire: (role: WorkerRoleId, house_id?: string) => void;
   readonly on_fire: (worker_id: string) => void;
   readonly on_assign_zone: (worker_id: string, zone_id: string | null) => void;
@@ -44,7 +45,7 @@ export function WorkersModal({
   max_slots,
   daily_wages,
   money,
-  level,
+  unlock_stage,
   on_hire,
   on_fire,
   on_assign_zone,
@@ -73,7 +74,7 @@ export function WorkersModal({
   const house_has_slot =
     active_house !== null && house_workers.length < slots_per_house;
   const def = WORKER_ROLE_CATALOG.farmhand;
-  const locked = level < def.unlock_level;
+  const locked = unlock_stage < def.unlock_stage;
   const unaffordable = money < def.hire_cost;
 
   return (
@@ -155,10 +156,10 @@ export function WorkersModal({
               className="ui-btn ui-btn-primary worker-hire-btn"
               disabled={!house_has_slot || locked || unaffordable}
               onClick={() => on_hire("farmhand", active_house?.instance_id)}
-              title={def.description}
+              title={locked ? get_unlock_requirement_label(def.unlock_stage) : def.description}
             >
               {locked
-                ? `Nv. ${def.unlock_level}`
+                ? "Via Missão"
                 : !house_has_slot
                   ? `Lotado (${slots_per_house}/${slots_per_house})`
                   : `Contratar · $ ${def.hire_cost.toLocaleString("pt-BR")}`}

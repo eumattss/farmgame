@@ -1,13 +1,14 @@
 import * as THREE from "three";
-import type { CropId } from "../../data/crops/crop_catalog";
+import type { MarketItemId } from "../../features/economy/market_sale_system";
 import { create_stylized_material } from "../materials/stylized_pbr";
 import type { BurstParticles } from "../vfx/burst_particles";
 
-const CROP_GRAIN_COLORS: Readonly<Record<CropId, number>> = {
-  lettuce: 0x62c44d,
+const CROP_GRAIN_COLORS: Readonly<Record<MarketItemId, number>> = {
+  hay: 0x76b843,
   corn: 0xf5cc2f,
   wheat: 0xe3b136,
   soy: 0xc9b465,
+  egg: 0xfdf2c4,
 };
 
 const ROAD_LANE_Z = 11.45;
@@ -30,7 +31,7 @@ interface CargoTruckRig {
 
 interface ActiveCargoTruck {
   readonly rig: CargoTruckRig;
-  readonly crop_id: CropId;
+  readonly crop_id: MarketItemId;
   readonly target_fill: number;
   readonly load_duration: number;
   x: number;
@@ -292,7 +293,7 @@ export class TradeSiloConvoyView {
     this.root.add(group);
   }
 
-  private build_cargo_truck_rig(crop_id: CropId): CargoTruckRig {
+  private build_cargo_truck_rig(crop_id: MarketItemId): CargoTruckRig {
     const root = new THREE.Group();
     const body = new THREE.Group();
     // Modelo orientado com frente em +Z; rotacionado -PI/2 para dirigir para a ESQUERDA (-X)!
@@ -416,7 +417,7 @@ export class TradeSiloConvoyView {
   /**
    * Enfileira 1 ou mais caminhões pela direita da rua proporcionalmente à quantidade vendida.
    */
-  enqueue_sale(crop_id: CropId, quantity: number): void {
+  enqueue_sale(crop_id: MarketItemId, quantity: number): void {
     if (quantity <= 0) return;
     const truck_count = Math.min(4, Math.max(1, Math.ceil(quantity / TRUCK_VISUAL_CAPACITY)));
     let remaining = quantity;

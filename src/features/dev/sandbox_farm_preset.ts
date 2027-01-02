@@ -1,5 +1,6 @@
 import type { GameState } from "../../core/game_state";
-import { LEVEL_THRESHOLDS } from "../../data/progression/progression_config";
+import { get_total_xp_for_level } from "../../data/progression/progression_config";
+import { MAX_UNLOCK_STAGE } from "../../data/progression/unlock_stages";
 import type { FarmingSystem } from "../farming/farming_system";
 import type { VehicleSystem } from "../vehicles/vehicle_system";
 import type { WorkerSystem } from "../workers/worker_system";
@@ -26,7 +27,7 @@ function clear_rect(
  * - Nível 7 + $ 100.000 de saldo final
  * - 4 lotes desbloqueados (Central, Norte, Leste, Oeste)
  * - 2 Garagens 7×5 (4 baias reais), 2 Galpões de Trabalhadores, 2 Silos Médios
- * - 2 Campos Grandes (10×10 Alface pronto p/ colher + 10×10 Milho não arado)
+ * - 2 Campos Grandes (10×10 Capim pronto p/ colher + 10×10 Milho não arado)
  * - Frota completa estacionada nas baias da Garagem + Tratorista e Motorista
  */
 export function setup_dev_test_farm(
@@ -36,10 +37,11 @@ export function setup_dev_test_farm(
   vehicles: VehicleSystem,
   workers: WorkerSystem
 ): string {
-  const max_xp = LEVEL_THRESHOLDS[LEVEL_THRESHOLDS.length - 1] ?? 1400;
+  const max_xp = get_total_xp_for_level(7);
   if (game_state.get_xp() < max_xp) {
     game_state.add_xp(max_xp - game_state.get_xp(), "dev_test_farm");
   }
+  game_state.unlock_stage_up_to(MAX_UNLOCK_STAGE);
   game_state.add_money(300_000, "dev_test_farm_budget");
 
   for (const pid of ["plot_west", "plot_east", "plot_north"]) {
@@ -78,12 +80,12 @@ export function setup_dev_test_farm(
 
   const north_zone = farming.get_zone_at(0, -16);
   if (north_zone) {
-    farming.set_zone_crop(north_zone.id, "lettuce");
+    farming.set_zone_crop(north_zone.id, "hay");
     farming.apply_field_upgrade_rect(-5, -20, 4, -11, "sprinkler_1");
     for (let gx = -5; gx <= 4; gx += 1) {
       for (let gz = -20; gz <= -11; gz += 1) {
         farming.perform_tile_action(gx, gz, "prepare");
-        farming.perform_tile_action(gx, gz, "plant", "lettuce");
+        farming.perform_tile_action(gx, gz, "plant", "hay");
       }
     }
     farming.mature_all_crops();

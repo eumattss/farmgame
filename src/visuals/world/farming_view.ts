@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import type { CropId } from "../../data/crops/crop_catalog";
 import type { FarmingSystem } from "../../features/farming/farming_system";
+import { create_wet_soil_radial_texture } from "../materials/stylized_pbr";
 import {
   build_corn_body_geometry,
   build_corn_cobs_geometry,
-  build_lettuce_body_geometry,
-  build_lettuce_heart_geometry,
+  build_hay_body_geometry,
+  build_hay_tips_geometry,
   build_soy_body_geometry,
   build_soy_pods_geometry,
   build_sprout_geometry,
@@ -18,14 +19,14 @@ const MAX_INSTANCES = 8192;
 const COLOR_SPROUT = new THREE.Color(0x98df56);
 const STAGE_COLORS: Readonly<Record<CropId, readonly [number, number, number]>> = {
   // [Estágio 1 Jovem, Estágio 2 Crescimento, Estágio 3 Maduro]
-  lettuce: [0x78cf54, 0x5ab844, 0x4ca83c],
+  hay: [0x76cc50, 0x5ab240, 0x6ea93b],
   corn: [0x6abf49, 0x4ba13b, 0x3e8c33],
   wheat: [0x6fc24b, 0x9bb83e, 0xd4a432],
   soy: [0x62ba47, 0x429136, 0x6c9638],
 };
 
 const ACCENT_COLORS: Readonly<Record<CropId, number>> = {
-  lettuce: 0xc5f59e,
+  hay: 0xdec45e,
   corn: 0xf7ce31,
   wheat: 0xf7de79,
   soy: 0xe3ca78,
@@ -45,25 +46,30 @@ export class FarmingView {
   private readonly wet_mesh: THREE.InstancedMesh;
   private readonly sprout_mesh: THREE.InstancedMesh;
   private readonly crop_meshes: Readonly<Record<CropId, CropMeshPair>>;
-  private readonly sprinkler_l1_mesh: THREE.InstancedMesh;
+  private readonly sprinkler_stem_mesh: THREE.InstancedMesh;
+  private readonly sprinkler_head_mesh: THREE.InstancedMesh;
   private readonly fertilizer_mesh: THREE.InstancedMesh;
+  private readonly sprinkler_positions: { x: number; z: number; phase: number }[] = [];
   private readonly dummy = new THREE.Object3D();
   private readonly temp_color = new THREE.Color();
   private last_version = -1;
 
   constructor(private readonly farming: FarmingSystem) {
-    // 1. Solo úmido.
-    const wet_geo = new THREE.PlaneGeometry(0.98, 0.98);
+    // 1. Solo úmido orgânico (mancha radial suave em vez de quadrado escuro chapado).
+    const wet_geo = new THREE.PlaneGeometry(1.12, 1.12);
     wet_geo.rotateX(-Math.PI / 2);
     this.wet_mesh = new THREE.InstancedMesh(
       wet_geo,
       new THREE.MeshStandardMaterial({
-        color: 0x261509,
-        roughness: 0.45,
-        metalness: 0.06,
+        map: create_wet_soil_radial_texture(),
+        roughness: 0.48,
+        metalness: 0.04,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.9,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
       }),
       MAX_INSTANCES
     );
@@ -91,9 +97,9 @@ export class FarmingView {
 
     // 3. Geometrias próprias por espécie (Estágios 1, 2 e 3 + frutos/espigas/vagens no 3).
     this.crop_meshes = {
-      lettuce: {
-        body: this.make_instanced(build_lettuce_body_geometry(), plant_mat, true),
-        accent: this.make_instanced(build_lettuce_heart_geometry(), accent_mat, false),
+      hay: {
+        body: this.make_instanced(build_hay_body_geometry(), plant_mat, true),
+        accent: this.make_instanced(build_hay_tips_geometry(), accent_mat, false),
       },
       corn: {
         body: this.make_instanced(build_corn_body_geometry(), plant_mat, true),
@@ -109,28 +115,40 @@ export class FarmingView {
       },
     };
 
-    // 4. Irrigador Automático (gotejador azul compacto).
-    const sp1_geo = new THREE.CylinderGeometry(0.055, 0.04, 0.24, 6);
-    sp1_geo.translate(0, 0.12, 0);
-    this.sprinkler_l1_mesh = this.make_instanced(
-      sp1_geo,
+    // 4. Micro-aspersor rural discreto (haste metálica fosca + cabeçote de latão giratório, sem anel branco).
+    const stem_geo = new THREE.CylinderGeometry(0.028, 0.042, 0.14, 6);
+    stem_geo.translate(0, 0.07, 0);
+    this.sprinkler_stem_mesh = this.make_instanced(
+      stem_geo,
       new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        roughness: 0.38,
-        metalness: 0.35,
+        color: 0x4b5563,
+        roughness: 0.65,
+        metalness: 0.48,
       }),
       false
     );
 
-    // 5. Anel de solo adubado (2× colheita).
-    const fert_geo = new THREE.RingGeometry(0.26, 0.35, 8);
+    const head_geo = new THREE.BoxGeometry(0.11, 0.026, 0.032);
+    head_geo.translate(0, 0.15, 0);
+    this.sprinkler_head_mesh = this.make_instanced(
+      head_geo,
+      new THREE.MeshStandardMaterial({
+        color: 0xc89b46,
+        roughness: 0.36,
+        metalness: 0.62,
+      }),
+      false
+    );
+
+    // 5. Brilho orgânico discreto de solo adubado (2× colheita).
+    const fert_geo = new THREE.RingGeometry(0.24, 0.31, 8);
     fert_geo.rotateX(-Math.PI / 2);
     this.fertilizer_mesh = new THREE.InstancedMesh(
       fert_geo,
       new THREE.MeshBasicMaterial({
-        color: 0xa3e635,
+        color: 0xd4a938,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.56,
         depthWrite: false,
       }),
       MAX_INSTANCES
@@ -166,25 +184,36 @@ export class FarmingView {
     let fert_idx = 0;
     let sp1_idx = 0;
     const body_idx: Record<CropId, number> = {
-      lettuce: 0,
+      hay: 0,
       corn: 0,
       wheat: 0,
       soy: 0,
     };
     const accent_idx: Record<CropId, number> = {
-      lettuce: 0,
+      hay: 0,
       corn: 0,
       wheat: 0,
       soy: 0,
     };
 
+    this.sprinkler_positions.length = 0;
     for (const sp of this.farming.get_all_sprinklers()) {
-      this.dummy.position.set(sp.gx + 0.14, 0.018, sp.gz + 0.14);
+      // Margem confortável da quina (+0.26) para nunca encostar na borda do campo nem na planta (+0.50).
+      const sx = sp.gx + 0.26;
+      const sz = sp.gz + 0.26;
+      this.dummy.position.set(sx, 0.018, sz);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.scale.set(1, 1, 1);
       this.dummy.updateMatrix();
       if (sp1_idx < MAX_INSTANCES) {
-        this.sprinkler_l1_mesh.setMatrixAt(sp1_idx++, this.dummy.matrix);
+        this.sprinkler_stem_mesh.setMatrixAt(sp1_idx, this.dummy.matrix);
+        this.sprinkler_head_mesh.setMatrixAt(sp1_idx, this.dummy.matrix);
+        this.sprinkler_positions.push({
+          x: sx,
+          z: sz,
+          phase: ((sp.gx * 17 + sp.gz * 31) % 12) * 0.52,
+        });
+        sp1_idx += 1;
       }
     }
 
@@ -258,9 +287,10 @@ export class FarmingView {
 
     this.flush(this.wet_mesh, wet_idx, false);
     this.flush(this.sprout_mesh, sprout_idx, true);
-    this.flush(this.sprinkler_l1_mesh, sp1_idx, false);
+    this.flush(this.sprinkler_stem_mesh, sp1_idx, false);
+    this.flush(this.sprinkler_head_mesh, sp1_idx, false);
     this.flush(this.fertilizer_mesh, fert_idx, false);
-    for (const cid of ["lettuce", "corn", "wheat", "soy"] as const) {
+    for (const cid of ["hay", "corn", "wheat", "soy"] as const) {
       this.flush(this.crop_meshes[cid].body, body_idx[cid], true);
       this.flush(this.crop_meshes[cid].accent, accent_idx[cid], true);
     }
@@ -284,7 +314,22 @@ export class FarmingView {
     const bob = Math.sin(elapsed_seconds * 3.8) * 0.015;
     this.crop_meshes.wheat.accent.position.y = bob;
     this.crop_meshes.corn.accent.position.y = bob;
-    this.crop_meshes.lettuce.accent.position.y = bob * 0.6;
+    this.crop_meshes.hay.accent.position.y = bob * 0.6;
     this.crop_meshes.soy.accent.position.y = bob * 0.6;
+
+    // Rotação contínua sutil nos cabeçotes de latão dos micro-aspersores (leve p/ GPU).
+    const sp_count = this.sprinkler_positions.length;
+    if (sp_count > 0) {
+      const cap = Math.min(sp_count, 512);
+      for (let i = 0; i < cap; i += 1) {
+        const p = this.sprinkler_positions[i]!;
+        this.dummy.position.set(p.x, 0.018, p.z);
+        this.dummy.rotation.set(0, elapsed_seconds * 2.8 + p.phase, 0);
+        this.dummy.scale.set(1, 1, 1);
+        this.dummy.updateMatrix();
+        this.sprinkler_head_mesh.setMatrixAt(i, this.dummy.matrix);
+      }
+      this.sprinkler_head_mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 }

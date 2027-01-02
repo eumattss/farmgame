@@ -1,8 +1,8 @@
 {
   "project": "Game Fazenda",
-  "current_phase": "phase_4_polish_and_expansion",
+  "current_phase": "phase_4_persistence_and_long_horizon",
   "engine": "Web 3D (Three.js + TypeScript + Vite + React UI + Vitest)",
-  "economy_tone": "hybrid_cozy_light_strategy",
+  "economy_tone": "cozy_social_tycoon_long_horizon",
   "milestones": [
     {
       "id": "M0.1",
@@ -36,7 +36,7 @@
       "spec": "docs/specs/player_and_camera.md",
       "acceptance_criteria": [
         "Personagem com cinemática suave, ferramentas 3D e câmera com look-ahead",
-        "Terreno plano y=0 (PlaneGeometry + polygonOffset), cerca externa e Rio Oeste com ponte",
+        "Terreno plano y=0, bordas orgânicas de lavoura, máscara suave de lotes e Rio Oeste com ponte",
         "InstancedMesh com frustumCulled=false mantendo 60 FPS em desktop e mobile"
       ],
       "passes": true
@@ -48,31 +48,31 @@
       "spec": "docs/specs/farming_loop.md",
       "acceptance_criteria": [
         "4 culturas progressivas (Alface, Milho, Trigo, Soja) em unidade un com modelos 3D",
-        "Crescimento exige Irrigador Automático; Adubo Orgânico na roleta (3) dobra a colheita",
-        "Zonas de campo contíguas com fases explícitas e testes unitários passando"
+        "Crescimento exige Irrigador Automático discreto; Adubo Orgânico na roleta (3) dobra a colheita",
+        "Proteção anti-softlock no Nv. 1 e testes unitários passando"
       ],
       "passes": true
     },
     {
       "id": "M1.3",
       "phase": "phase_1_vertical_slice",
-      "title": "Economia, XP/Níveis, Silo da Cooperativa com comboio de caminhões e Onboarding Guiado",
+      "title": "Economia FS × Hay Day, Níveis Infinitos, Silo da Cooperativa e Missões em 4 Atos",
       "spec": "docs/specs/shop_progression_and_sale.md",
       "acceptance_criteria": [
         "Silo da Cooperativa ao sul da estrada vende colheitas e despacha caminhões animados",
-        "Destaque semanal rotativo (+15%) e progressão de XP/Níveis com orbes voadores no HUD",
-        "8 missões guiadas iniciais (sem lavoura pré-criada) + missões intermediárias rotativas"
+        "Sistema de Níveis Infinito com bônus de prestígio pós-Nv. 6 e prêmios por nível",
+        "Trilha em 4 Atos até a independência + 3 Contratos Dinâmicos Infinitos"
       ],
       "passes": true
     },
     {
       "id": "M2.1",
       "phase": "phase_2_tycoon_and_markets",
-      "title": "Loja horizontal, construção/rotação/movimentação em grid e Silo único evoluível (Nv. 1–5)",
+      "title": "Loja Catálogo Rural, construção/rotação/movimentação e Silo único evoluível (Nv. 1–5)",
       "spec": "docs/specs/movement_storage_and_silo.md",
       "acceptance_criteria": [
-        "Loja em abas estilo pasta com scroll horizontal suave, modo Editar/Mover e Demolir",
-        "Armazenamento global unificado com Silo 4×4 evoluível do Nv. 1 (100) ao Nv. 5 (3.500)",
+        "Loja em abas estilo catálogo com scroll horizontal suave, modo Editar/Mover e Demolir",
+        "Armazenamento global unificado com Silo 4×4 evoluível do Nv. 1 (120) ao Nv. 5 (6.000)",
         "5 modelos 3D distintos e upgrade disponível pela Loja, Modal de Estoque e Pin 3D"
       ],
       "passes": true
@@ -83,8 +83,8 @@
       "title": "Expansão de terreno por Título de Terra (28 lotes 7×4 progressivos)",
       "spec": "docs/specs/world_grid_and_land.md",
       "acceptance_criteria": [
-        "Títulos de Terra compráveis na Loja desbloqueiam lotes adjacentes com preço progressivo (1,28×)",
-        "Desbloqueio libera área cultivável/construível com celebração visual e SFX"
+        "Títulos de Terra compráveis na Loja desbloqueiam lotes adjacentes com preço progressivo (1,19×)",
+        "Desbloqueio libera área cultivável/construível com máscara suave e celebração visual"
       ],
       "passes": true
     },
@@ -102,7 +102,7 @@
     {
       "id": "M3.2",
       "phase": "phase_3_automation",
-      "title": "Frota exclusiva do jogador (Garagem, Golfe, Trator + Implementos Nv. 1→2, Colheitadeira Nv. 1→2)",
+      "title": "Frota exclusiva dos jogadores (Garagem, Golfe, Trator + Implementos Nv. 1→2, Colheitadeira Nv. 1→2)",
       "spec": null,
       "acceptance_criteria": [
         "Limite de 1 Garagem e 1 veículo de cada tipo com física de direção dependente da velocidade",
@@ -114,45 +114,81 @@
     {
       "id": "M3.3",
       "phase": "phase_3_automation",
-      "title": "Controles Mobile Touch, HUD responsivo e suporte PWA",
+      "title": "UI Cozy-Tactile Rural, Controles Mobile Touch e suporte PWA",
       "spec": null,
       "acceptance_criteria": [
-        "Joystick virtual analógico, pinça para zoom e toque longo (420 ms) como botão direito",
-        "Botão de tela cheia em touch, manifest.json PWA e auto-tuning GPU mobile"
+        "Identidade tátil madeira/pergaminho/botões 3D (Fredoka + Nunito) em HUD, Roletas, Loja e Modais",
+        "Joystick virtual analógico, pinça para zoom, toque longo (420 ms), manifest.json e auto-tuning GPU"
+      ],
+      "passes": true
+    },
+    {
+      "id": "M4.0",
+      "phase": "phase_4_persistence_and_long_horizon",
+      "title": "Desbloqueios por Missões de Marco (XP Global + Temporada Semanal), Capim e Galinheiro Evoluível (Nv. 1–5)",
+      "spec": "docs/specs/mission_unlocks_and_coop.md",
+      "acceptance_criteria": [
+        "Itens, culturas e construções desbloqueados por Missões de Marco (Estágios 1..8) com XP Global infinito + Temporada Semanal",
+        "Galinheiro 4×4 único evoluível Nv. 1–5 com galinhas 3D animadas consumindo Milho e produzindo Ovos",
+        "Ovos integrados ao estoque global, Silo da Cooperativa, caminhões e novo fluxo guiado inicial",
+        "Tempos de cultivo calibrados para gameplay curta ativa sem tempo morto (Capim/Milho/Ovos/Trigo/Soja)"
       ],
       "passes": true
     },
     {
       "id": "M4.1",
-      "phase": "phase_4_polish_and_expansion",
-      "title": "Persistência (Save/Load automático local + resetar fazenda)",
+      "phase": "phase_4_persistence_and_long_horizon",
+      "title": "Persistência (Save/Load versionado local + base p/ nuvem e progresso offline por timestamp)",
       "spec": "docs/specs/save_load.md",
       "acceptance_criteria": [
         "Serialização versionada de GameState, WorldGrid, FarmingSystem, Workers, Vehicles e Tasks",
-        "Autosave periódico em localStorage sem travar frame + botão de novo jogo seguro",
+        "Autosave periódico em localStorage + botão de novo jogo seguro + cálculo de crescimento offline",
         "Testes unitários de round-trip (save -> load) passando no Vitest"
       ],
       "passes": false
     },
     {
-      "id": "M4.2",
-      "phase": "phase_4_polish_and_expansion",
-      "title": "Múltiplos locais de venda, contratos de safra e cadeia de processamento",
-      "spec": "docs/specs/multi_markets.md",
+      "id": "M5.1",
+      "phase": "phase_5_livestock_and_decor",
+      "title": "Criação de Animais (Galinheiro, Chiqueiro, Estábulo) e Processamento de Valor Agregado",
+      "spec": "docs/specs/livestock_and_processing.md",
       "acceptance_criteria": [
-        "Pelo menos 2 compradores adicionais / contratos temporários com preços dinâmicos",
-        "Pelo menos 1 estrutura processadora agregando valor a culturas colhidas"
+        "Galinheiro (Milho → Ovos), Chiqueiro (Trigo → Embutidos) e Estábulo (Soja → Leite/Queijo)",
+        "Animais 3D vivos no cercado + cadeia produtiva integrada ao estoque global e Cooperativa"
       ],
       "passes": false
     },
     {
-      "id": "M4.3",
-      "phase": "phase_4_polish_and_expansion",
-      "title": "Ciclo visual dia/noite, clima leve e polimento de áudio ambiente",
+      "id": "M5.2",
+      "phase": "phase_5_livestock_and_decor",
+      "title": "Catálogo Expandido de Decoração & Personalização da Estância",
       "spec": null,
       "acceptance_criteria": [
-        "Transição suave de iluminação solar conforme hora do dia sem prejudicar legibilidade",
-        "Camada opcional de áudio ambiente com botão mudo no HUD"
+        "Cercas decorativas, caminhos, árvores ornamentais, fontes e iluminação com pontuação de Beleza",
+        "Títulos e prestígio visual da fazenda preparados para visitas de amigos"
+      ],
+      "passes": false
+    },
+    {
+      "id": "M6.1",
+      "phase": "phase_6_long_economy_and_atmosphere",
+      "title": "Culturas de Ciclo Longo (Dias/Pernoite), Contratos Semanais e Ciclo Dia/Noite",
+      "spec": null,
+      "acceptance_criteria": [
+        "Culturas de ciclo curto, médio e pernoite equilibradas para sessões diárias ao longo de semanas/meses",
+        "Transição suave dia/noite com luzes nos postes e áudio ambiente opcional"
+      ],
+      "passes": false
+    },
+    {
+      "id": "M7.1",
+      "phase": "phase_7_online_coop_social",
+      "title": "Multiplayer Co-op Online (Supabase), Visitas entre Fazendas e Mutirão em Lavouras",
+      "spec": "docs/specs/online_coop.md",
+      "acceptance_criteria": [
+        "Fazenda sincronizada na nuvem com código/link de convite para amigos",
+        "Amigos podem visitar, curtir decorações e trabalhar juntos a pé ou dirigindo máquinas em tempo real",
+        "Permissões configuráveis (Visitante, Ajudante, Sócio) e metas coletivas semanais da Cooperativa"
       ],
       "passes": false
     }

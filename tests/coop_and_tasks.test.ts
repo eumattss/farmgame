@@ -20,7 +20,7 @@ describe("Infrastructure Buildings (Galpões, Garagem 7×5), Pathfinder & TaskSy
     const ctx = create_game_context();
     const grid = new WorldGrid(ctx.event_bus, ctx.game_state);
     ctx.game_state.add_money(40000, "test");
-    ctx.game_state.add_xp(400, "test"); // Nv. 4
+    ctx.game_state.unlock_stage_up_to(8);
 
     clear_area(grid, 2, -7, 5, 4);
     clear_area(grid, 2, -2, 5, 4);
@@ -84,7 +84,7 @@ describe("Infrastructure Buildings (Galpões, Garagem 7×5), Pathfinder & TaskSy
 
     expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_plant");
     for (let i = 0; i < 9; i += 1) {
-      ctx.event_bus.emit("crop_planted", { grid_x: i, grid_z: 0, crop_id: "lettuce" });
+      ctx.event_bus.emit("crop_planted", { grid_x: i, grid_z: 0, crop_id: "hay" });
     }
     expect(tasks.claim_task("guide_plant").ok).toBe(true);
 
@@ -100,15 +100,11 @@ describe("Infrastructure Buildings (Galpões, Garagem 7×5), Pathfinder & TaskSy
     }
     expect(tasks.claim_task("guide_clear").ok).toBe(true);
 
-    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_silo");
-    ctx.event_bus.emit("building_placed", { grid_x: 3, grid_z: -4, building_id: "silo" });
-    expect(tasks.claim_task("guide_silo").ok).toBe(true);
-
     expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_harvest");
     ctx.event_bus.emit("crop_harvested", {
       grid_x: 0,
       grid_z: 0,
-      crop_id: "lettuce",
+      crop_id: "hay",
       yield_amount: 6,
     });
     expect(tasks.claim_task("guide_harvest").ok).toBe(true);
@@ -116,18 +112,105 @@ describe("Infrastructure Buildings (Galpões, Garagem 7×5), Pathfinder & TaskSy
     expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_sell");
     ctx.event_bus.emit("sale_completed", {
       market_id: "roadside_stall",
-      item_id: "lettuce",
+      item_id: "hay",
       quantity: 6,
-      revenue: 210,
+      revenue: 150,
     });
     expect(tasks.claim_task("guide_sell").ok).toBe(true);
+    // Concluir Ato 1 desbloqueia automaticamente Estágio 2 (Milho + Paiol)!
+    expect(ctx.game_state.get_unlock_stage()).toBe(2);
 
-    // 3. Após concluir o guia, entram até 3 missões intermediárias simultâneas!
+    // 3. Ato 2 (Silo -> Milho -> Lote -> Adubo -> Silo Nv.2 -> Trabalhador) desbloqueia Estágios 3..6!
+    expect(tasks.get_active_tasks()[0]!.def.id).toBe("guide_silo");
+    ctx.event_bus.emit("building_placed", { grid_x: 3, grid_z: -4, building_id: "silo" });
+    expect(tasks.claim_task("guide_silo").ok).toBe(true);
+
+    for (let i = 0; i < 12; i += 1) {
+      ctx.event_bus.emit("crop_planted", { grid_x: i, grid_z: 0, crop_id: "corn" });
+    }
+    expect(tasks.claim_task("act2_plant_corn").ok).toBe(true);
+
+    ctx.event_bus.emit("sale_completed", {
+      market_id: "roadside_stall",
+      item_id: "corn",
+      quantity: 20,
+      revenue: 1100,
+    });
+    expect(tasks.claim_task("act2_sell_corn").ok).toBe(true);
+    expect(ctx.game_state.get_unlock_stage()).toBe(3);
+
+    ctx.event_bus.emit("land_plot_unlocked", { plot_id: "plot_west" });
+    expect(tasks.claim_task("act2_buy_plot").ok).toBe(true);
+    expect(ctx.game_state.get_unlock_stage()).toBe(4);
+
+    // Galinheiro -> Alimentar c/ Milho -> Vender Ovos (libera Estágio 5!)
+    ctx.event_bus.emit("building_placed", {
+      grid_x: -6,
+      grid_z: -5,
+      building_id: "chicken_coop",
+    });
+    expect(tasks.claim_task("act2_build_coop").ok).toBe(true);
+
+    ctx.event_bus.emit("livestock_fed", {
+      instance_id: "chicken_coop_1",
+      building_id: "chicken_coop",
+      crop_id: "corn",
+      amount: 4,
+    });
+    expect(tasks.claim_task("act2_feed_coop").ok).toBe(true);
+
+    ctx.event_bus.emit("sale_completed", {
+      market_id: "roadside_stall",
+      item_id: "egg",
+      quantity: 3,
+      revenue: 225,
+    });
+    expect(tasks.claim_task("act2_sell_eggs").ok).toBe(true);
+    expect(ctx.game_state.get_unlock_stage()).toBe(5);
+
+    for (let i = 0; i < 9; i += 1) {
+      ctx.event_bus.emit("crop_fertilized", { gx: i, gz: 0, crop_id: "corn" });
+    }
+    expect(tasks.claim_task("act2_fertilize").ok).toBe(true);
+
+    ctx.event_bus.emit("silo_upgraded", { level: 2 });
+    expect(tasks.claim_task("act2_silo_lv2").ok).toBe(true);
+
+    ctx.event_bus.emit("worker_hired", { worker_id: "w1", role: "farmhand" });
+    expect(tasks.claim_task("act2_first_worker").ok).toBe(true);
+    expect(ctx.game_state.get_unlock_stage()).toBe(6);
+
+    // Ato 3: Mecanização -> Estágios 7..8
+    ctx.event_bus.emit("building_placed", { grid_x: -20, grid_z: -5, building_id: "garage" });
+    expect(tasks.claim_task("act3_garage").ok).toBe(true);
+
+    ctx.event_bus.emit("vehicle_purchased", { vehicle_id: "v1", kind: "tractor" });
+    expect(tasks.claim_task("act3_tractor").ok).toBe(true);
+
+    ctx.event_bus.emit("implement_purchased", { implement_id: "plow_impl" });
+    expect(tasks.claim_task("act3_implement").ok).toBe(true);
+    expect(ctx.game_state.get_unlock_stage()).toBe(7);
+
+    for (let i = 0; i < 24; i += 1) {
+      ctx.event_bus.emit("crop_planted", { grid_x: i, grid_z: 0, crop_id: "wheat" });
+    }
+    expect(tasks.claim_task("act3_plant_wheat").ok).toBe(true);
+    expect(ctx.game_state.get_unlock_stage()).toBe(8);
+
+    // 4. Ato 4 (Independência Total): libera 3 Contratos Dinâmicos Infinitos + opção de trocar!
     expect(tasks.is_in_guide_phase()).toBe(false);
+    const contracts = tasks.get_active_tasks();
+    expect(contracts.length).toBe(3);
+    expect(contracts.every((c) => c.def.is_contract)).toBe(true);
+
+    const first_contract_id = contracts[0]!.def.id;
+    expect(tasks.skip_contract(first_contract_id)).toBe(true);
     expect(tasks.get_active_tasks().length).toBe(3);
+    expect(tasks.get_active_tasks().some((c) => c.def.id === first_contract_id)).toBe(false);
 
     const status = tasks.get_farm_status();
-    expect(status.completed_tasks).toBe(8);
+    expect(status.completed_tasks).toBe(21);
+    expect(status.unlock_stage).toBe(8);
     expect(status.net_worth).toBeGreaterThan(ctx.game_state.get_money());
     expect(status.score).toBeGreaterThan(0);
 

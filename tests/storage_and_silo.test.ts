@@ -9,6 +9,7 @@ import {
   SILO_UPGRADE_LEVELS,
 } from "../src/data/buildings/building_catalog";
 import { DEFAULT_GAME_CONFIG } from "../src/data/game_config";
+import { MAX_UNLOCK_STAGE } from "../src/data/progression/unlock_stages";
 import { MarketSaleSystem } from "../src/features/economy/market_sale_system";
 import { FarmingSystem } from "../src/features/farming/farming_system";
 import { WorldGrid } from "../src/features/world/world_grid";
@@ -33,15 +34,18 @@ describe("Silo Principal Único (4×4) com Upgrades Nv. 1 -> Nv. 5 & Armazenamen
     farming.rebuild_zones();
     expect(farming.apply_field_upgrade_rect(-3, 0, -3, 0, "sprinkler_1").ok).toBe(true);
     farming.perform_tile_action(-3, 0, "prepare");
-    farming.perform_tile_action(-3, 0, "plant", "lettuce");
-    farming.tick(95);
+    farming.perform_tile_action(-3, 0, "plant", "hay");
+    farming.tick(75);
 
-    ctx.game_state.add_item("lettuce", DEFAULT_GAME_CONFIG.base_storage_capacity);
+    ctx.game_state.add_item("hay", DEFAULT_GAME_CONFIG.base_storage_capacity);
     const blocked = farming.perform_tile_action(-3, 0, "harvest");
     expect(blocked.action).toBe("none");
     expect(blocked.storage_full).toBe(true);
 
-    // Constrói Silo Principal (Nv. 1 · 4×4 · +80 -> 100 un total) em (3, -4).
+    // Silo Nv. 1 desbloqueia no Estágio 2 (após 1ª venda de Capim).
+    ctx.game_state.unlock_stage_up_to(2);
+
+    // Constrói Silo Principal (Nv. 1 · 4×4 · +100 -> 120 un total) em (3, -4).
     for (let gx = 3; gx <= 6; gx += 1) {
       for (let gz = -4; gz <= -1; gz += 1) {
         while (grid.get_cell(gx, gz)?.occupant?.kind === "obstacle") {
@@ -60,13 +64,13 @@ describe("Silo Principal Único (4×4) com Upgrades Nv. 1 -> Nv. 5 & Armazenamen
 
     // Agora consegue colher normalmente e encher acima da base!
     expect(farming.perform_tile_action(-3, 0, "harvest").action).toBe("harvest");
-    expect(ctx.game_state.get_item_amount("lettuce")).toBe(21);
+    expect(ctx.game_state.get_item_amount("hay")).toBe(21);
 
     // Não permite demolir o Silo enquanto o estoque excede a capacidade base (21 > 20).
     expect(grid.clear_or_remove_in_build_mode(3, -4).ok).toBe(false);
 
     // Vender esvazia o estoque e permite demolir com reembolso de 50%.
-    const sale = market.sell_crop("lettuce");
+    const sale = market.sell_crop("hay");
     expect(sale.sold_units).toBe(21);
     const money_before = ctx.game_state.get_money();
     expect(grid.clear_or_remove_in_build_mode(3, -4).ok).toBe(true);
@@ -92,30 +96,33 @@ describe("Silo Principal Único (4×4) com Upgrades Nv. 1 -> Nv. 5 & Armazenamen
         }
       }
     }
+    ctx.game_state.unlock_stage_up_to(2);
     expect(grid.place_building(3, -4, "silo").ok).toBe(true);
 
-    // Nv. 1 -> Nv. 2 liberado no Nv. 1 (250 un total).
+    // Nv. 1 -> Nv. 2 exige Estágio 3 (350 un total).
+    expect(grid.upgrade_silo().ok).toBe(false);
+    ctx.game_state.unlock_stage_up_to(3);
     expect(grid.upgrade_silo().ok).toBe(true);
     expect(grid.get_silo_level()).toBe(2);
-    expect(ctx.game_state.get_storage_capacity()).toBe(250);
+    expect(ctx.game_state.get_storage_capacity()).toBe(350);
 
-    // Nv. 2 -> Nv. 3 exige Nível 2.
+    // Nv. 2 -> Nv. 3 exige Estágio 6 (1.000 un total).
     expect(grid.upgrade_silo().ok).toBe(false);
-    ctx.game_state.add_xp(100, "test");
+    ctx.game_state.unlock_stage_up_to(6);
     expect(grid.upgrade_silo().ok).toBe(true);
     expect(grid.get_silo_level()).toBe(3);
-    expect(ctx.game_state.get_storage_capacity()).toBe(600);
+    expect(ctx.game_state.get_storage_capacity()).toBe(1000);
 
-    // Nv. 3 -> Nv. 4 exige Nível 4; Nv. 4 -> Nv. 5 exige Nível 6.
+    // Nv. 3 -> Nv. 4 exige Estágio 7 (2.600 un); Nv. 4 -> Nv. 5 exige Estágio 8 (6.000 un).
     expect(grid.upgrade_silo().ok).toBe(false);
-    ctx.game_state.add_xp(1400, "test"); // Nv. 7
+    ctx.game_state.unlock_stage_up_to(MAX_UNLOCK_STAGE);
     expect(grid.upgrade_silo().ok).toBe(true);
     expect(grid.get_silo_level()).toBe(4);
-    expect(ctx.game_state.get_storage_capacity()).toBe(1500);
+    expect(ctx.game_state.get_storage_capacity()).toBe(2600);
 
     expect(grid.upgrade_silo().ok).toBe(true);
     expect(grid.get_silo_level()).toBe(5);
-    expect(ctx.game_state.get_storage_capacity()).toBe(3500);
+    expect(ctx.game_state.get_storage_capacity()).toBe(6000);
 
     // Nv. 5 é máximo.
     expect(grid.upgrade_silo().ok).toBe(false);

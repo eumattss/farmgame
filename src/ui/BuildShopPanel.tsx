@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  CHICKEN_COOP_LEVELS,
+  get_livestock_level_def,
+} from "../data/animals/livestock_catalog";
+import {
   get_silo_level_def,
   SILO_UPGRADE_LEVELS,
 } from "../data/buildings/building_catalog";
@@ -13,12 +17,18 @@ import {
 } from "../data/buildings/build_shop_catalog";
 import { DEFAULT_GAME_CONFIG } from "../data/game_config";
 import {
+  get_unlock_requirement_label,
+} from "../data/progression/unlock_stages";
+import {
   IMPLEMENT_CATALOG,
   VEHICLE_CATALOG,
   type ImplementKindId,
   type VehicleKindId,
 } from "../data/vehicles/vehicle_catalog";
-import type { BuildTool } from "../features/world/interaction_controller";
+import type {
+  BuildTool,
+  PendingBuildConfirm,
+} from "../features/world/interaction_controller";
 import type { BuildingRotation } from "../features/world/world_grid";
 import {
   BuildShopItemIcon,
@@ -33,22 +43,28 @@ interface BuildShopPanelProps {
   readonly active_tool: BuildTool;
   readonly build_rotation: BuildingRotation;
   readonly moving_building_name: string | null;
+  readonly pending_build: PendingBuildConfirm | null;
+  readonly is_touch_device: boolean;
   readonly drawer_open: boolean;
   readonly money: number;
-  readonly level: number;
+  readonly unlock_stage: number;
   readonly next_land_deed_cost: number;
   readonly has_garage: boolean;
   readonly house_count: number;
   readonly silo_level: number;
+  readonly coop_level: number;
   readonly vehicle_levels: Readonly<Record<VehicleKindId, 0 | 1 | 2>>;
   readonly implement_levels: Readonly<Record<ImplementKindId, 0 | 1 | 2>>;
   readonly used_vehicle_slots: number;
   readonly max_vehicle_slots: number;
   readonly on_select_tool: (tool: BuildTool, close_drawer: boolean) => void;
   readonly on_upgrade_silo: () => void;
+  readonly on_upgrade_coop: () => void;
   readonly on_buy_vehicle: (kind: VehicleKindId) => void;
   readonly on_buy_implement: (id: ImplementKindId) => void;
   readonly on_rotate_building: () => void;
+  readonly on_confirm_pending_build: () => void;
+  readonly on_cancel_pending_build: () => void;
   readonly on_activate_move: () => void;
   readonly on_activate_demolish: () => void;
   readonly on_toggle_drawer: () => void;
@@ -152,22 +168,28 @@ export function BuildShopPanel({
   active_tool,
   build_rotation,
   moving_building_name,
+  pending_build,
+  is_touch_device,
   drawer_open,
   money,
-  level,
+  unlock_stage,
   next_land_deed_cost,
   has_garage,
   house_count,
   silo_level,
+  coop_level,
   vehicle_levels,
   implement_levels,
   used_vehicle_slots,
   max_vehicle_slots,
   on_select_tool,
   on_upgrade_silo,
+  on_upgrade_coop,
   on_buy_vehicle,
   on_buy_implement,
   on_rotate_building,
+  on_confirm_pending_build,
+  on_cancel_pending_build,
   on_activate_move,
   on_activate_demolish,
   on_toggle_drawer,
@@ -264,14 +286,68 @@ export function BuildShopPanel({
     animate_rail_to(base + delta);
   };
 
-  // Barra compacta durante posicionamento, edição/movimentação ou demolição.
+  // Barra compacta durante posicionamento, seleção em área mobile, edição/movimentação ou demolição.
   if (!drawer_open) {
+    if (pending_build) {
+      return (
+        <div
+          className="ui-panel active-tool-bar hud-bottom-panel is-touch-confirm"
+          role="dialog"
+          aria-label="Confirmar Construção"
+        >
+          <div className="active-tool-text">
+            <strong>{pending_build.label}</strong>
+            <span className={pending_build.valid ? "" : "is-error-hint"}>
+              {pending_build.valid
+                ? pending_build.detail
+                : pending_build.reason ?? pending_build.detail}
+            </span>
+          </div>
+          {pending_build.can_rotate && (
+            <button
+              type="button"
+              className="ui-btn active-tool-rotate-btn"
+              onClick={on_rotate_building}
+              title="Girar construção 90°"
+            >
+              <RotateBuildingIcon size={15} />
+              <span>Girar</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="ui-btn ui-btn-primary"
+            disabled={!pending_build.valid}
+            onClick={on_confirm_pending_build}
+          >
+            {pending_build.cost > 0
+              ? `Confirmar ($ ${pending_build.cost.toLocaleString("pt-BR")})`
+              : "Confirmar"}
+          </button>
+          <button
+            type="button"
+            className="ui-btn"
+            onClick={on_cancel_pending_build}
+          >
+            Limpar
+          </button>
+        </div>
+      );
+    }
+
     const active = describe_active_tool(
       active_tool,
       next_land_deed_cost,
       moving_building_name,
       build_rotation
     );
+    const touch_hint =
+      is_touch_device &&
+      (active_tool.kind === "farmland" || active_tool.kind === "field_upgrade")
+        ? "Toque 2 cantos ou arraste · depois confirme"
+        : is_touch_device && active_tool.kind === "building"
+          ? "Toque no terreno p/ prévia · depois confirme"
+          : active.meta;
     const can_rotate =
       active_tool.kind === "building" ||
       (active_tool.kind === "move" && moving_building_name !== null);
@@ -294,7 +370,7 @@ export function BuildShopPanel({
         </span>
         <div className="active-tool-text">
           <strong>{active.title}</strong>
-          <span>{active.meta}</span>
+          <span>{touch_hint}</span>
         </div>
         {can_rotate && (
           <button
@@ -508,7 +584,7 @@ export function BuildShopPanel({
               let item_lvl = 0;
               let is_maxed = is_garage_owned || is_house_maxed;
               let is_upgrade = false;
-              let required_level = item.unlock_level;
+              let required_stage = item.unlock_stage;
               let effective_cost =
                 item.action.kind === "land_deed"
                   ? next_land_deed_cost
@@ -543,7 +619,7 @@ export function BuildShopPanel({
                 } else if (silo_level >= 1) {
                   const next = SILO_UPGRADE_LEVELS[silo_level]!;
                   is_upgrade = true;
-                  required_level = next.unlock_level;
+                  required_stage = next.unlock_stage;
                   effective_cost = next.cost;
                   title_label = next.name;
                   tag_label = `Nv. ${silo_level} → ${next.level}`;
@@ -555,6 +631,32 @@ export function BuildShopPanel({
                   title_label = lv1.name;
                   effect_label = `${DEFAULT_GAME_CONFIG.base_storage_capacity + lv1.storage_bonus} un`;
                   icon_id = lv1.icon_id;
+                }
+              } else if (
+                item.action.kind === "building" &&
+                item.action.building_id === "chicken_coop"
+              ) {
+                item_lvl = coop_level;
+                const max_coop_lvl = CHICKEN_COOP_LEVELS.length;
+                if (coop_level >= max_coop_lvl) {
+                  const cur = get_livestock_level_def("chicken_coop", max_coop_lvl);
+                  is_maxed = true;
+                  title_label = cur.name;
+                  tag_label = `Nv. ${max_coop_lvl}`;
+                  effect_label = `${cur.output_per_cycle} Ovos/ciclo`;
+                } else if (coop_level >= 1) {
+                  const next = CHICKEN_COOP_LEVELS[coop_level]!;
+                  is_upgrade = true;
+                  required_stage = next.unlock_stage;
+                  effective_cost = next.cost;
+                  title_label = next.name;
+                  tag_label = `Nv. ${coop_level} → ${next.level}`;
+                  effect_label = `${next.output_per_cycle} Ovos/ciclo`;
+                  display_price = `$ ${next.cost.toLocaleString("pt-BR")}`;
+                } else {
+                  const lv1 = CHICKEN_COOP_LEVELS[0]!;
+                  title_label = lv1.name;
+                  effect_label = `${lv1.feed_per_cycle} Milho → ${lv1.output_per_cycle} Ovos`;
                 }
               } else if (item.action.kind === "vehicle") {
                 const vdef = VEHICLE_CATALOG[item.action.vehicle_kind];
@@ -569,10 +671,10 @@ export function BuildShopPanel({
                 } else if (
                   item_lvl === 1 &&
                   vdef.upgrade_cost !== undefined &&
-                  vdef.upgrade_unlock_level !== undefined
+                  vdef.upgrade_unlock_stage !== undefined
                 ) {
                   is_upgrade = true;
-                  required_level = vdef.upgrade_unlock_level;
+                  required_stage = vdef.upgrade_unlock_stage;
                   effective_cost = vdef.upgrade_cost;
                   tag_label = "Nv. 1 → 2";
                   effect_label = `${vdef.work_width_lv2 ?? vdef.work_width} linhas`;
@@ -589,7 +691,7 @@ export function BuildShopPanel({
                   effect_label = `${idef.work_width_lv2} linhas`;
                 } else if (item_lvl === 1) {
                   is_upgrade = true;
-                  required_level = idef.upgrade_unlock_level;
+                  required_stage = idef.upgrade_unlock_stage;
                   effective_cost = idef.upgrade_cost;
                   tag_label = "Nv. 1 → 2";
                   effect_label = `${idef.work_width_lv2} linhas`;
@@ -600,7 +702,8 @@ export function BuildShopPanel({
                 }
               }
 
-              const is_locked = !is_maxed && level < required_level;
+              const is_locked = !is_maxed && unlock_stage < required_stage;
+              const lock_hint = get_unlock_requirement_label(required_stage);
               const needs_garage =
                 !is_maxed &&
                 !is_upgrade &&
@@ -641,6 +744,14 @@ export function BuildShopPanel({
                       on_upgrade_silo();
                       return;
                     }
+                    if (
+                      item.action.kind === "building" &&
+                      item.action.building_id === "chicken_coop" &&
+                      coop_level >= 1
+                    ) {
+                      on_upgrade_coop();
+                      return;
+                    }
                     if (item.action.kind === "vehicle") {
                       on_buy_vehicle(item.action.vehicle_kind);
                       return;
@@ -666,16 +777,16 @@ export function BuildShopPanel({
                   <div className="shop-card-visual">
                     <BuildShopItemIcon icon_id={icon_id} size={48} />
                     {is_locked && (
-                      <span className="shop-lock-badge">
+                      <span className="shop-lock-badge" title={lock_hint}>
                         <LockBadgeIcon size={14} />
-                        Nv. {required_level}
+                        Missão
                       </span>
                     )}
                   </div>
 
                   <div className="shop-card-info">
                     <strong>{title_label}</strong>
-                    <span>{effect_label}</span>
+                    <span>{is_locked ? lock_hint : effect_label}</span>
                   </div>
 
                   <div
@@ -694,7 +805,7 @@ export function BuildShopPanel({
                     {is_soon
                       ? "Em breve"
                       : is_locked
-                        ? `Nível ${required_level}`
+                        ? "Via Missão"
                         : is_maxed
                           ? is_garage_owned
                             ? "Construída"

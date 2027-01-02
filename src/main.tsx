@@ -4,6 +4,7 @@ import { create_game_context } from "./core/game_context";
 import { DEFAULT_CAMERA_CONFIG } from "./data/juice/camera_and_player_juice";
 import { DEFAULT_PLAYER_CONFIG } from "./data/player_config";
 import { WORLD_GRID_CONSTANTS } from "./data/world_grid_config";
+import { LivestockSystem } from "./features/animals/livestock_system";
 import { setup_dev_test_farm } from "./features/dev/sandbox_farm_preset";
 import { MarketSaleSystem } from "./features/economy/market_sale_system";
 import { FarmingSystem } from "./features/farming/farming_system";
@@ -64,12 +65,18 @@ const worker_system = new WorkerSystem(
   world_grid,
   farming_system
 );
+const livestock_system = new LivestockSystem(
+  context.event_bus,
+  context.game_state,
+  world_grid
+);
 const world_renderer = new GameWorldRenderer(
   canvas_container,
   world_grid,
   farming_system,
   worker_system,
-  vehicle_system
+  vehicle_system,
+  livestock_system
 );
 const input = new KeyboardInput(canvas_container);
 const pointer = new GridPointer(world_renderer.get_dom_element(), (delta) =>
@@ -82,6 +89,7 @@ const interaction = new InteractionController(
   farming_system,
   worker_system,
   vehicle_system,
+  livestock_system,
   market_sale,
   world_renderer,
   pointer,
@@ -122,8 +130,13 @@ ui_root.render(
       task_system={task_system}
       worker_system={worker_system}
       vehicle_system={vehicle_system}
+      livestock_system={livestock_system}
       interaction={interaction}
-      on_dev_mature_all={() => farming_system.mature_all_crops()}
+      on_dev_mature_all={() => {
+        const crops = farming_system.mature_all_crops();
+        const eggs = livestock_system.complete_all_cycles_now();
+        return crops + eggs;
+      }}
       on_dev_test_farm={() => {
         const msg = setup_dev_test_farm(
           context.game_state,
@@ -227,6 +240,7 @@ function frame(now: number): void {
       const eff_dt = fixed_step * sim_time.speed;
       farming_system.tick(eff_dt);
       worker_system.tick(eff_dt);
+      livestock_system.tick(eff_dt);
     }
     accumulator -= fixed_step;
   }
@@ -310,6 +324,7 @@ if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     cancelAnimationFrame(raf_id);
     worker_system.dispose();
+    livestock_system.dispose();
     task_system.dispose();
     interaction.dispose();
     pointer.dispose();

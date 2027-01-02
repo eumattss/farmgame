@@ -15,7 +15,7 @@ export interface GameConfig {
 }
 
 export const DEFAULT_GAME_CONFIG: Readonly<GameConfig> = Object.freeze({
-  starting_money: 2500,
+  starting_money: 1200,
   base_storage_capacity: 20,
   player_carry_capacity: 20,
   starting_plot_ids: Object.freeze(["plot_center"]),

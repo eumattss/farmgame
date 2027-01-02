@@ -2,41 +2,44 @@ import {
   get_silo_level_def,
   SILO_UPGRADE_LEVELS,
 } from "../data/buildings/building_catalog";
-import {
-  CROP_CATALOG,
-  CROP_IDS,
-  type CropId,
-} from "../data/crops/crop_catalog";
+import type { BuildShopIconId } from "../data/buildings/build_shop_catalog";
 import { DEFAULT_GAME_CONFIG } from "../data/game_config";
+import { get_unlock_requirement_label } from "../data/progression/unlock_stages";
+import {
+  get_market_item_name,
+  MARKET_ITEM_IDS,
+  type MarketItemId,
+} from "../features/economy/market_sale_system";
 import { BuildShopItemIcon, StorageHudIcon } from "./BuildShopIcons";
 
 interface StorageModalProps {
   readonly total_used: number;
   readonly total_cap: number;
-  readonly stock_by_crop: Readonly<Record<CropId, number>>;
+  readonly stock_by_item: Readonly<Record<MarketItemId, number>>;
   readonly silo_level: number;
-  readonly player_level: number;
+  readonly unlock_stage: number;
   readonly money: number;
   readonly on_upgrade_silo: () => void;
   readonly on_close: () => void;
 }
 
-const CROP_ICON_MAP = {
-  lettuce: "seed_lettuce",
+const ITEM_ICON_MAP: Readonly<Record<MarketItemId, BuildShopIconId>> = {
+  hay: "seed_hay",
   corn: "seed_corn",
   wheat: "seed_wheat",
   soy: "seed_soy",
-} as const;
+  egg: "product_egg",
+};
 
 /**
- * Armazenamento Global Automático com Upgrade direto do Silo Principal (Nv. 1 -> Nv. 5).
+ * Armazenamento Global Automático (culturas + produtos pecuários) com Upgrade direto do Silo Principal (Nv. 1 -> Nv. 5).
  */
 export function StorageModal({
   total_used,
   total_cap,
-  stock_by_crop,
+  stock_by_item,
   silo_level,
-  player_level,
+  unlock_stage,
   money,
   on_upgrade_silo,
   on_close,
@@ -48,10 +51,16 @@ export function StorageModal({
     silo_level >= 1 && silo_level < SILO_UPGRADE_LEVELS.length
       ? SILO_UPGRADE_LEVELS[silo_level]!
       : null;
+  const stage_locked =
+    next_silo !== null && unlock_stage < next_silo.unlock_stage;
   const can_upgrade =
     next_silo !== null &&
-    player_level >= next_silo.unlock_level &&
+    !stage_locked &&
     money >= next_silo.cost;
+
+  const visible_items = MARKET_ITEM_IDS.filter(
+    (id) => id !== "egg" || unlock_stage >= 4 || stock_by_item.egg > 0
+  );
 
   return (
     <section
@@ -85,17 +94,17 @@ export function StorageModal({
         />
       </div>
 
-      {/* Estoque atual por cultura (horizontal e direto em unidades) */}
+      {/* Estoque atual por produto (culturas + ovos em unidades) */}
       <div className="storage-crops-grid">
-        {CROP_IDS.map((cid) => {
-          const qty = stock_by_crop[cid];
+        {visible_items.map((id) => {
+          const qty = stock_by_item[id];
           return (
             <div
-              key={cid}
+              key={id}
               className={`storage-crop-tile ${qty > 0 ? "has-stock" : "is-empty"}`}
             >
-              <BuildShopItemIcon icon_id={CROP_ICON_MAP[cid]} size={28} />
-              <strong>{CROP_CATALOG[cid].name}</strong>
+              <BuildShopItemIcon icon_id={ITEM_ICON_MAP[id]} size={28} />
+              <strong>{get_market_item_name(id)}</strong>
               <span>{qty} un</span>
             </div>
           );
@@ -126,13 +135,13 @@ export function StorageModal({
             disabled={!can_upgrade}
             onClick={on_upgrade_silo}
             title={
-              player_level < next_silo.unlock_level
-                ? `Requer Nível ${next_silo.unlock_level}`
+              stage_locked
+                ? get_unlock_requirement_label(next_silo.unlock_stage)
                 : `Evoluir para ${next_silo.name} (${DEFAULT_GAME_CONFIG.base_storage_capacity + next_silo.storage_bonus} un)`
             }
           >
-            {player_level < next_silo.unlock_level
-              ? `Nv. ${next_silo.level} (Req. Nv.${next_silo.unlock_level})`
+            {stage_locked
+              ? `Nv. ${next_silo.level} (Via Missão)`
               : `Melhorar Nv.${next_silo.level} · $ ${next_silo.cost.toLocaleString("pt-BR")}`}
           </button>
         )}

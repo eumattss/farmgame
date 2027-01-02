@@ -1,5 +1,9 @@
 import type { EventBus } from "../../core/event_bus";
 import {
+  get_livestock_level_def,
+  is_livestock_building_id,
+} from "../../data/animals/livestock_catalog";
+import {
   BUILDING_CATALOG,
   get_silo_level_def,
   type BuildingStorageKind,
@@ -14,6 +18,7 @@ import {
   FIELD_UPGRADE_CATALOG,
   type FieldUpgradeToolId,
 } from "../../data/crops/field_upgrades_catalog";
+import { get_unlock_requirement_label } from "../../data/progression/unlock_stages";
 import {
   IMPLEMENT_CATALOG,
   VEHICLE_CATALOG,
@@ -27,7 +32,14 @@ import {
 import { type PlotDef } from "../../data/world_grid_config";
 import type { SfxPlayer } from "../../visuals/audio/sfx_player";
 import type { GameWorldRenderer } from "../../visuals/game_world_renderer";
-import type { MarketSaleSystem } from "../economy/market_sale_system";
+import type {
+  LivestockBuildingSnapshot,
+  LivestockSystem,
+} from "../animals/livestock_system";
+import type {
+  MarketItemId,
+  MarketSaleSystem,
+} from "../economy/market_sale_system";
 import type {
   FarmActionKind,
   FarmingSystem,
@@ -74,6 +86,7 @@ export interface InspectedBuildingSummary {
   readonly center_x: number;
   readonly center_z: number;
   readonly pin_height: number;
+  readonly livestock: LivestockBuildingSnapshot | null;
 }
 
 export interface PendingDemolishInfo {
@@ -86,6 +99,42 @@ export interface PendingDemolishInfo {
   readonly gz: number;
 }
 
+export interface PendingBuildConfirm {
+  readonly kind: "area" | "building" | "move";
+  readonly label: string;
+  readonly detail: string;
+  readonly cost: number;
+  readonly valid: boolean;
+  readonly reason?: string;
+  readonly can_rotate: boolean;
+  readonly has_second_point?: boolean;
+}
+
+type PendingBuildInternal =
+  | {
+      readonly kind: "area";
+      readonly tool_kind: "farmland" | "field_upgrade";
+      readonly upgrade_id?: FieldUpgradeToolId;
+      x1: number;
+      z1: number;
+      x2: number;
+      z2: number;
+      has_second_point: boolean;
+    }
+  | {
+      readonly kind: "building";
+      readonly building_id: PlaceableBuildingId;
+      cx: number;
+      cz: number;
+    }
+  | {
+      readonly kind: "move";
+      readonly instance_id: string;
+      readonly building_id: PlaceableBuildingId;
+      cx: number;
+      cz: number;
+    };
+
 export interface InteractionUiSnapshot {
   readonly mode: InteractionMode;
   readonly farm_tool: FarmActionKind | null;
@@ -97,6 +146,7 @@ export interface InteractionUiSnapshot {
   readonly build_rotation: BuildingRotation;
   readonly moving_building_name: string | null;
   readonly shop_drawer_open: boolean;
+  readonly pending_build: PendingBuildConfirm | null;
   readonly pending_demolish: PendingDemolishInfo | null;
   readonly stall_modal_open: boolean;
   readonly status_modal_open: boolean;
@@ -146,6 +196,7 @@ export class InteractionController {
   private build_tool: BuildTool = { kind: "farmland" };
   private build_rotation: BuildingRotation = 0;
   private moving_building_id: string | null = null;
+  private pending_build_state: PendingBuildInternal | null = null;
   private shop_drawer_open = true;
   private pending_demolish: PendingDemolishInfo | null = null;
   private stall_modal_open = false;
@@ -176,6 +227,7 @@ export class InteractionController {
     private readonly farming: FarmingSystem,
     private readonly worker_system: WorkerSystem,
     private readonly vehicle_system: VehicleSystem,
+    private readonly livestock_system: LivestockSystem,
     private readonly market_sale: MarketSaleSystem,
     private readonly renderer: GameWorldRenderer,
     private readonly pointer: GridPointer,
@@ -184,6 +236,9 @@ export class InteractionController {
   ) {
     this.last_buildings_sig = this.compute_buildings_sig();
     this.unsubs.push(
+      this.livestock_system.subscribe(() => {
+        if (this.inspected_building_id) this.notify_ui();
+      }),
       event_bus.on("tile_updated", () => {
         this.zones_dirty = true;
         this.terrain_surface_dirty = true;
@@ -228,7 +283,7 @@ export class InteractionController {
           "money"
         );
         if (quantity > 0) {
-          this.renderer.spawn_sale_truck(item_id as CropId, quantity);
+          this.renderer.spawn_sale_truck(item_id as MarketItemId, quantity);
         }
       }),
       event_bus.on("level_up", ({ level }) => {
@@ -238,7 +293,25 @@ export class InteractionController {
           this.last_player_z,
           "level"
         );
-        this.show_toast(`Nível ${level}!`);
+        this.show_toast(`Nível Global ${level}!`);
+      }),
+      event_bus.on("stage_unlocked", ({ unlocks_summary }) => {
+        this.sfx.play_plot_unlocked();
+        this.renderer.spawn_reward_burst(
+          this.last_player_x,
+          this.last_player_z,
+          "level"
+        );
+        this.show_toast(`Desbloqueado: ${unlocks_summary}`);
+        this.notify_ui();
+      }),
+      event_bus.on("weekly_rank_up", ({ title, reward_money }) => {
+        this.sfx.play_plot_unlocked();
+        this.show_toast(
+          reward_money > 0
+            ? `Título Semanal: ${title} (+$ ${reward_money.toLocaleString("pt-BR")})!`
+            : `Título Semanal: ${title}!`
+        );
       }),
       event_bus.on("obstacle_hit", ({ gx, gz, obstacle_id }) => {
         this.renderer.on_obstacle_hit(gx, gz, obstacle_id);
@@ -313,6 +386,7 @@ export class InteractionController {
         ? BUILDING_CATALOG[moving_inst.building_id].name
         : null,
       shop_drawer_open: this.shop_drawer_open,
+      pending_build: this.resolve_pending_build(),
       pending_demolish: this.pending_demolish,
       stall_modal_open: this.stall_modal_open,
       status_modal_open: this.status_modal_open,
@@ -339,11 +413,21 @@ export class InteractionController {
     const def = BUILDING_CATALOG[inst.building_id];
     const silo_def =
       inst.building_id === "silo" ? get_silo_level_def(inst.level) : null;
+    const livestock = is_livestock_building_id(inst.building_id)
+      ? this.livestock_system.get_snapshot(inst.instance_id)
+      : null;
+    const livestock_lv = is_livestock_building_id(inst.building_id)
+      ? get_livestock_level_def(inst.building_id, inst.level)
+      : null;
     return {
       instance_id: inst.instance_id,
       building_id: inst.building_id,
       level: inst.level,
-      name: silo_def ? `${silo_def.name} (Nv. ${inst.level})` : def.name,
+      name: silo_def
+        ? `${silo_def.name} (Nv. ${inst.level})`
+        : livestock_lv
+          ? `${livestock_lv.name} (Nv. ${inst.level})`
+          : def.name,
       width: inst.width,
       height: inst.height,
       storage_bonus: silo_def ? silo_def.storage_bonus : def.storage_bonus,
@@ -351,10 +435,19 @@ export class InteractionController {
       storage_capacity: inst.storage_capacity,
       worker_slots: def.worker_slots,
       vehicle_slots: def.vehicle_slots,
-      beauty_score: silo_def ? silo_def.beauty_score : def.beauty_score,
+      beauty_score: silo_def
+        ? silo_def.beauty_score
+        : livestock_lv
+          ? livestock_lv.beauty_score
+          : def.beauty_score,
       center_x: inst.origin_x + inst.width * 0.5,
       center_z: inst.origin_z + inst.height * 0.5,
-      pin_height: silo_def ? silo_def.pin_height : def.pin_height,
+      pin_height: silo_def
+        ? silo_def.pin_height
+        : livestock_lv
+          ? livestock_lv.pin_height
+          : def.pin_height,
+      livestock,
     };
   }
 
@@ -372,6 +465,7 @@ export class InteractionController {
     this.mode = next_mode;
     this.shop_drawer_open = next_mode === "build";
     this.pending_demolish = null;
+    this.pending_build_state = null;
     this.moving_building_id = null;
     this.stall_modal_open = false;
     this.status_modal_open = false;
@@ -418,10 +512,12 @@ export class InteractionController {
   }
 
   select_crop(crop_id: CropId): void {
-    const req = CROP_CATALOG[crop_id].unlock_level;
-    if (this.world_grid.get_level() < req) {
+    const req = CROP_CATALOG[crop_id].unlock_stage;
+    if (this.world_grid.get_unlock_stage() < req) {
       this.sfx.play_error();
-      this.show_toast(`${CROP_CATALOG[crop_id].name} requer Nível ${req}`);
+      this.show_toast(
+        `${CROP_CATALOG[crop_id].name}: ${get_unlock_requirement_label(req)}`
+      );
       return;
     }
     this.selected_crop = crop_id;
@@ -451,6 +547,213 @@ export class InteractionController {
     this.build_rotation = ((this.build_rotation + 1) % 4) as BuildingRotation;
     this.sfx.play_road_placed();
     this.notify_ui();
+  }
+
+  cancel_pending_build(): void {
+    if (!this.pending_build_state) return;
+    this.pending_build_state = null;
+    this.drag_origin = null;
+    this.set_drag_summary(null);
+    this.renderer.set_build_preview(0, 0, 1, 1, false, false);
+    this.notify_ui();
+  }
+
+  confirm_pending_build(): void {
+    const pb = this.pending_build_state;
+    if (!pb) return;
+
+    if (pb.kind === "area") {
+      if (pb.tool_kind === "farmland") {
+        const res = this.world_grid.plow_rect(pb.x1, pb.z1, pb.x2, pb.z2);
+        if (res.ok) {
+          this.pending_build_state = null;
+          this.drag_origin = null;
+          this.set_drag_summary(null);
+          this.sfx.play_road_placed();
+          this.notify_ui();
+        } else {
+          this.sfx.play_error();
+          this.show_toast(res.reason ?? "Não é possível criar lavoura aqui");
+        }
+        return;
+      }
+      if (pb.upgrade_id) {
+        const def = FIELD_UPGRADE_CATALOG[pb.upgrade_id];
+        const res = this.farming.apply_field_upgrade_rect(
+          pb.x1,
+          pb.z1,
+          pb.x2,
+          pb.z2,
+          pb.upgrade_id
+        );
+        if (res.ok) {
+          this.pending_build_state = null;
+          this.drag_origin = null;
+          this.set_drag_summary(null);
+          this.sfx.play_water();
+          this.renderer.spawn_farming_vfx("water", [{ gx: pb.x1, gz: pb.z1 }]);
+          this.show_toast(
+            `${def.name} aplicado em ${res.applied} m² (-$ ${res.total_cost})`
+          );
+          this.notify_ui();
+        } else {
+          this.sfx.play_error();
+          this.show_toast(res.reason ?? "Não é possível instalar aqui");
+        }
+      }
+      return;
+    }
+
+    if (pb.kind === "building") {
+      const def = BUILDING_CATALOG[pb.building_id];
+      const { width, height } = this.world_grid.get_rotated_footprint(
+        pb.building_id,
+        this.build_rotation
+      );
+      const ox = pb.cx - Math.floor(width / 2);
+      const oz = pb.cz - Math.floor(height / 2);
+      const res = this.world_grid.place_building(
+        ox,
+        oz,
+        pb.building_id,
+        this.build_rotation
+      );
+      if (res.ok) {
+        this.pending_build_state = null;
+        this.renderer.celebrate_plot_unlock(ox + width * 0.5, oz + height * 0.5);
+        this.sfx.play_plot_unlocked();
+        this.show_toast(
+          def.storage_bonus > 0
+            ? `${def.name} construído! +${def.storage_bonus} estoque`
+            : `${def.name} colocado na fazenda!`
+        );
+        this.notify_ui();
+      } else {
+        this.sfx.play_error();
+        this.show_toast(res.reason ?? "Não é possível construir aqui");
+      }
+      return;
+    }
+
+    const { width, height } = this.world_grid.get_rotated_footprint(
+      pb.building_id,
+      this.build_rotation
+    );
+    const ox = pb.cx - Math.floor(width / 2);
+    const oz = pb.cz - Math.floor(height / 2);
+    const res = this.world_grid.move_building(
+      pb.instance_id,
+      ox,
+      oz,
+      this.build_rotation
+    );
+    if (res.ok) {
+      this.pending_build_state = null;
+      this.moving_building_id = null;
+      this.sfx.play_plot_unlocked();
+      this.show_toast(
+        `${BUILDING_CATALOG[pb.building_id].name} reposicionado!`
+      );
+      this.notify_ui();
+    } else {
+      this.sfx.play_error();
+      this.show_toast(res.reason ?? "Não é possível mover para cá");
+    }
+  }
+
+  private resolve_pending_build(): PendingBuildConfirm | null {
+    const pb = this.pending_build_state;
+    if (!pb) return null;
+    if (pb.kind === "area") {
+      if (pb.tool_kind === "farmland") {
+        const prev = this.world_grid.preview_plow_rect(pb.x1, pb.z1, pb.x2, pb.z2);
+        const w = prev.max_x - prev.min_x + 1;
+        const h = prev.max_z - prev.min_z + 1;
+        return {
+          kind: "area",
+          label: `Novo Campo (${w}×${h})`,
+          detail: pb.has_second_point
+            ? `${prev.valid_tiles} m² válidos · $ ${prev.total_cost.toLocaleString("pt-BR")}`
+            : `Toque no canto oposto ou confirme ${prev.valid_tiles} m²`,
+          cost: prev.total_cost,
+          valid: prev.ok,
+          reason: prev.reason,
+          can_rotate: false,
+          has_second_point: pb.has_second_point,
+        };
+      }
+      const uid = pb.upgrade_id ?? "sprinkler_1";
+      const def = FIELD_UPGRADE_CATALOG[uid];
+      const prev = this.farming.preview_field_upgrade_rect(
+        pb.x1,
+        pb.z1,
+        pb.x2,
+        pb.z2,
+        uid
+      );
+      const w = prev.max_x - prev.min_x + 1;
+      const h = prev.max_z - prev.min_z + 1;
+      return {
+        kind: "area",
+        label: `${def.name} (${w}×${h})`,
+        detail: pb.has_second_point
+          ? `${prev.valid_tiles} m² · $ ${prev.total_cost.toLocaleString("pt-BR")}`
+          : `Toque no canto oposto ou confirme ${prev.valid_tiles} m²`,
+        cost: prev.total_cost,
+        valid: prev.ok,
+        reason: prev.reason,
+        can_rotate: false,
+        has_second_point: pb.has_second_point,
+      };
+    }
+
+    if (pb.kind === "building") {
+      const def = BUILDING_CATALOG[pb.building_id];
+      const { width, height } = this.world_grid.get_rotated_footprint(
+        pb.building_id,
+        this.build_rotation
+      );
+      const ox = pb.cx - Math.floor(width / 2);
+      const oz = pb.cz - Math.floor(height / 2);
+      const check = this.world_grid.can_place_building(
+        ox,
+        oz,
+        pb.building_id,
+        this.build_rotation
+      );
+      return {
+        kind: "building",
+        label: def.name,
+        detail: `${width}×${height} m · $ ${def.cost.toLocaleString("pt-BR")} · ${this.build_rotation * 90}°`,
+        cost: def.cost,
+        valid: check.ok,
+        reason: check.reason,
+        can_rotate: true,
+      };
+    }
+
+    const def = BUILDING_CATALOG[pb.building_id];
+    const { width, height } = this.world_grid.get_rotated_footprint(
+      pb.building_id,
+      this.build_rotation
+    );
+    const ox = pb.cx - Math.floor(width / 2);
+    const oz = pb.cz - Math.floor(height / 2);
+    const check = this.world_grid.can_move_building(
+      pb.instance_id,
+      ox,
+      oz,
+      this.build_rotation
+    );
+    return {
+      kind: "move",
+      label: `Mover ${def.name}`,
+      detail: `${width}×${height} m · ${this.build_rotation * 90}°`,
+      cost: 0,
+      valid: check.ok,
+      reason: check.reason,
+      can_rotate: true,
+    };
   }
 
   confirm_pending_demolish(): void {
@@ -585,7 +888,7 @@ export class InteractionController {
     } else {
       this.sfx.play_error();
       this.show_toast(
-        `${CROP_CATALOG[crop_id].name} requer Nível ${CROP_CATALOG[crop_id].unlock_level}`
+        `${CROP_CATALOG[crop_id].name}: ${get_unlock_requirement_label(CROP_CATALOG[crop_id].unlock_stage)}`
       );
     }
   }
@@ -623,6 +926,66 @@ export class InteractionController {
     } else {
       this.sfx.play_error();
       this.show_toast(res.reason ?? "Não foi possível melhorar o Silo");
+    }
+  }
+
+  feed_livestock_from_ui(instance_id: string): void {
+    const snap = this.livestock_system.get_snapshot(instance_id);
+    const res = this.livestock_system.feed_building(instance_id);
+    if (res.ok && snap) {
+      this.sfx.play_plant();
+      this.renderer.spawn_reward_burst(snap.center_x, snap.center_z, "xp");
+      this.show_toast(
+        `Abastecido com ${res.amount ?? 0} ${snap.feed_crop_name}!`
+      );
+      this.notify_ui();
+    } else {
+      this.sfx.play_error();
+      this.show_toast(res.reason ?? "Não foi possível alimentar");
+    }
+  }
+
+  collect_livestock_from_ui(instance_id: string): void {
+    const snap = this.livestock_system.get_snapshot(instance_id);
+    const res = this.livestock_system.collect_output(instance_id);
+    if (res.ok && snap) {
+      this.sfx.play_harvest();
+      this.renderer.spawn_reward_burst(snap.center_x, snap.center_z, "money");
+      this.show_toast(
+        `+${res.amount ?? 0} ${snap.output_product_name} recolhidos!${
+          res.xp_gained ? ` (+${res.xp_gained} XP)` : ""
+        }`
+      );
+      this.notify_ui();
+    } else {
+      this.sfx.play_error();
+      this.show_toast(res.reason ?? "Nada pronto para recolher");
+    }
+  }
+
+  upgrade_livestock_from_ui(instance_id?: string): void {
+    const target_id =
+      instance_id ??
+      this.livestock_system.get_all_snapshots()[0]?.instance_id;
+    if (!target_id) {
+      this.sfx.play_error();
+      this.show_toast("Construa o Galinheiro primeiro na Loja");
+      return;
+    }
+    const res = this.livestock_system.upgrade_building(target_id);
+    if (res.ok) {
+      const snap = this.livestock_system.get_snapshot(target_id);
+      if (snap) {
+        this.renderer.celebrate_plot_unlock(snap.center_x, snap.center_z);
+        this.show_toast(
+          `${snap.level_name} (Nv. ${snap.level}) · ${snap.output_per_cycle} ${snap.output_product_name}/ciclo!`
+        );
+      }
+      this.sfx.play_plot_unlocked();
+      this.notify_ui();
+    } else {
+      this.sfx.play_error();
+      this.show_toast(res.reason ?? "Não foi possível melhorar o Galinheiro");
     }
   }
 
@@ -712,8 +1075,8 @@ export class InteractionController {
     this.notify_ui();
   }
 
-  sell_crop_at_stall(crop_id: CropId): void {
-    const res = this.market_sale.sell_crop(crop_id);
+  sell_item_at_stall(item_id: MarketItemId): void {
+    const res = this.market_sale.sell_item(item_id);
     if (res.sold_units > 0) {
       this.sfx.play_harvest();
       this.stall_modal_open = false;
@@ -722,12 +1085,16 @@ export class InteractionController {
       );
     } else {
       this.sfx.play_error();
-      this.show_toast("Sem estoque desta cultura para vender");
+      this.show_toast("Sem estoque deste produto para vender");
     }
   }
 
+  sell_crop_at_stall(crop_id: CropId): void {
+    this.sell_item_at_stall(crop_id);
+  }
+
   sell_all_at_stall(): void {
-    const res = this.market_sale.sell_all_crops();
+    const res = this.market_sale.sell_all_items();
     if (res.sold_units > 0) {
       this.sfx.play_plot_unlocked();
       this.stall_modal_open = false;
@@ -754,6 +1121,7 @@ export class InteractionController {
     this.build_tool = tool;
     this.build_rotation = 0;
     this.moving_building_id = null;
+    this.pending_build_state = null;
     if (close_drawer) {
       this.shop_drawer_open = false;
     }
@@ -766,6 +1134,11 @@ export class InteractionController {
   set_shop_drawer_open(open: boolean): void {
     if (this.shop_drawer_open === open) return;
     this.shop_drawer_open = open;
+    if (open) {
+      this.pending_build_state = null;
+      this.drag_origin = null;
+      this.drag_summary = null;
+    }
     this.notify_ui();
   }
 
@@ -1161,6 +1534,26 @@ export class InteractionController {
           );
           this.execute_single_tile(hovered.gx, hovered.gz, this.farm_tool, true);
         }
+      } else if (this.farm_tool === null) {
+        // Clique/toque simples em um Prédio (com mãos livres) abre o painel do prédio diretamente!
+        const building = this.world_grid.get_placed_building_at(
+          hovered.gx,
+          hovered.gz
+        );
+        if (building) {
+          this.inspected_zone_id = null;
+          this.inspected_building_id =
+            this.inspected_building_id === building.instance_id
+              ? null
+              : building.instance_id;
+          this.notify_ui();
+          return;
+        }
+        if (this.inspected_zone_id || this.inspected_building_id) {
+          this.inspected_zone_id = null;
+          this.inspected_building_id = null;
+          this.notify_ui();
+        }
       } else if (this.inspected_zone_id || this.inspected_building_id) {
         this.inspected_zone_id = null;
         this.inspected_building_id = null;
@@ -1219,7 +1612,9 @@ export class InteractionController {
     released: boolean
   ): void {
     if (right_clicked) {
-      if (this.drag_origin) {
+      if (this.pending_build_state) {
+        this.cancel_pending_build();
+      } else if (this.drag_origin) {
         this.drag_origin = null;
         this.set_drag_summary(null);
       } else if (this.moving_building_id) {
@@ -1244,7 +1639,11 @@ export class InteractionController {
     this.renderer.set_land_deed_mode(is_deed);
 
     if (!hovered) {
-      this.renderer.set_build_preview(0, 0, 1, 1, false, false);
+      if (this.pending_build_state) {
+        this.render_pending_build_preview();
+      } else {
+        this.renderer.set_build_preview(0, 0, 1, 1, false, false);
+      }
       this.renderer.set_highlighted_target(null, null);
       if (released) {
         this.drag_origin = null;
@@ -1253,6 +1652,7 @@ export class InteractionController {
       return;
     }
 
+    const is_touch = this.pointer.is_touch_input();
     const hovered_cell = this.world_grid.get_cell(hovered.gx, hovered.gz);
     if (is_deed) {
       this.set_drag_summary(null);
@@ -1278,18 +1678,51 @@ export class InteractionController {
     this.renderer.set_highlighted_target(null, null);
 
     if (this.build_tool.kind === "farmland") {
-      this.handle_farmland_drag(hovered, clicked, released);
+      if (is_touch) {
+        this.handle_touch_area_interaction("farmland", undefined, hovered, clicked, released);
+      } else {
+        this.handle_farmland_drag(hovered, clicked, released);
+      }
     } else if (this.build_tool.kind === "field_upgrade") {
-      this.handle_field_upgrade_drag(
-        hovered,
-        clicked,
-        released,
-        this.build_tool.upgrade_id
-      );
+      if (is_touch) {
+        this.handle_touch_area_interaction(
+          "field_upgrade",
+          this.build_tool.upgrade_id,
+          hovered,
+          clicked,
+          released
+        );
+      } else {
+        this.handle_field_upgrade_drag(
+          hovered,
+          clicked,
+          released,
+          this.build_tool.upgrade_id
+        );
+      }
     } else if (this.build_tool.kind === "building") {
       this.set_drag_summary(null);
       const building_id = this.build_tool.building_id;
       const def = BUILDING_CATALOG[building_id];
+      if (is_touch) {
+        if (clicked) {
+          this.pending_build_state = {
+            kind: "building",
+            building_id,
+            cx: hovered.gx,
+            cz: hovered.gz,
+          };
+          this.sfx.play_road_placed();
+          this.notify_ui();
+        }
+        if (this.pending_build_state?.kind === "building") {
+          this.render_pending_build_preview();
+        } else {
+          this.renderer.set_build_preview(0, 0, 1, 1, false, false);
+        }
+        return;
+      }
+
       const { width, height } = this.world_grid.get_rotated_footprint(
         building_id,
         this.build_rotation
@@ -1368,9 +1801,30 @@ export class InteractionController {
         .find((b) => b.instance_id === this.moving_building_id);
       if (!inst) {
         this.moving_building_id = null;
+        this.pending_build_state = null;
         this.notify_ui();
         return;
       }
+      if (is_touch) {
+        if (clicked) {
+          this.pending_build_state = {
+            kind: "move",
+            instance_id: inst.instance_id,
+            building_id: inst.building_id,
+            cx: hovered.gx,
+            cz: hovered.gz,
+          };
+          this.sfx.play_road_placed();
+          this.notify_ui();
+        }
+        if (this.pending_build_state?.kind === "move") {
+          this.render_pending_build_preview();
+        } else {
+          this.renderer.set_build_preview(0, 0, 1, 1, false, false);
+        }
+        return;
+      }
+
       const { width, height } = this.world_grid.get_rotated_footprint(
         inst.building_id,
         this.build_rotation
@@ -1498,6 +1952,150 @@ export class InteractionController {
           this.show_toast(res.reason ?? "Nada para remover");
         }
       }
+    }
+  }
+
+  private render_pending_build_preview(): void {
+    const pb = this.pending_build_state;
+    if (!pb) {
+      this.renderer.set_build_preview(0, 0, 1, 1, false, false);
+      return;
+    }
+    if (pb.kind === "area") {
+      if (pb.tool_kind === "farmland") {
+        const prev = this.world_grid.preview_plow_rect(pb.x1, pb.z1, pb.x2, pb.z2);
+        this.renderer.set_build_preview(
+          prev.min_x,
+          prev.min_z,
+          prev.max_x - prev.min_x + 1,
+          prev.max_z - prev.min_z + 1,
+          prev.ok,
+          true
+        );
+      } else {
+        const prev = this.farming.preview_field_upgrade_rect(
+          pb.x1,
+          pb.z1,
+          pb.x2,
+          pb.z2,
+          pb.upgrade_id ?? "sprinkler_1"
+        );
+        this.renderer.set_build_preview(
+          prev.min_x,
+          prev.min_z,
+          prev.max_x - prev.min_x + 1,
+          prev.max_z - prev.min_z + 1,
+          prev.ok,
+          true
+        );
+      }
+      return;
+    }
+    const { width, height } = this.world_grid.get_rotated_footprint(
+      pb.building_id,
+      this.build_rotation
+    );
+    const ox = pb.cx - Math.floor(width / 2);
+    const oz = pb.cz - Math.floor(height / 2);
+    const check =
+      pb.kind === "building"
+        ? this.world_grid.can_place_building(ox, oz, pb.building_id, this.build_rotation)
+        : this.world_grid.can_move_building(
+            pb.instance_id,
+            ox,
+            oz,
+            this.build_rotation
+          );
+    this.renderer.set_build_preview(
+      ox,
+      oz,
+      width,
+      height,
+      check.ok,
+      true,
+      pb.building_id,
+      this.build_rotation
+    );
+  }
+
+  /**
+   * Seleção em área otimizada para Mobile/Touch:
+   * - 1º toque marca canto A (1×1) ou inicia arraste com 1 dedo;
+   * - 2º toque (ou soltar o arraste) define canto oposto B sem gastar ainda;
+   * - O jogador revisa o retângulo em 3D e toca em Confirmar ou Cancelar.
+   */
+  private handle_touch_area_interaction(
+    tool_kind: "farmland" | "field_upgrade",
+    upgrade_id: FieldUpgradeToolId | undefined,
+    hovered: { gx: number; gz: number },
+    clicked: boolean,
+    released: boolean
+  ): void {
+    this.set_drag_summary(null);
+    const current =
+      this.pending_build_state?.kind === "area" &&
+      this.pending_build_state.tool_kind === tool_kind
+        ? this.pending_build_state
+        : null;
+
+    if (clicked) {
+      this.drag_origin = { gx: hovered.gx, gz: hovered.gz };
+      if (!current) {
+        this.pending_build_state = {
+          kind: "area",
+          tool_kind,
+          upgrade_id,
+          x1: hovered.gx,
+          z1: hovered.gz,
+          x2: hovered.gx,
+          z2: hovered.gz,
+          has_second_point: false,
+        };
+      } else {
+        // 2º toque (ou ajuste de canto oposto) fecha o retângulo A → B!
+        current.x2 = hovered.gx;
+        current.z2 = hovered.gz;
+        current.has_second_point = true;
+      }
+      this.sfx.play_road_placed();
+      this.notify_ui();
+    } else if (this.pointer.is_dragging() && this.drag_origin) {
+      const moved =
+        hovered.gx !== this.drag_origin.gx || hovered.gz !== this.drag_origin.gz;
+      if (moved) {
+        const next: PendingBuildInternal = {
+          kind: "area",
+          tool_kind,
+          upgrade_id,
+          x1: this.drag_origin.gx,
+          z1: this.drag_origin.gz,
+          x2: hovered.gx,
+          z2: hovered.gz,
+          has_second_point: true,
+        };
+        const prev =
+          this.pending_build_state?.kind === "area" ? this.pending_build_state : null;
+        if (
+          !prev ||
+          prev.x1 !== next.x1 ||
+          prev.z1 !== next.z1 ||
+          prev.x2 !== next.x2 ||
+          prev.z2 !== next.z2
+        ) {
+          this.pending_build_state = next;
+          this.notify_ui();
+        }
+      }
+    }
+
+    if (released) {
+      this.drag_origin = null;
+    }
+
+    if (this.pending_build_state?.kind === "area") {
+      this.render_pending_build_preview();
+    } else {
+      this.renderer.set_build_preview(0, 0, 1, 1, false, false);
     }
   }
 
