@@ -29,8 +29,9 @@ export class GridPointer {
   private screen_y = 0;
   private last_pointer_type: "mouse" | "touch" | "pen" = "mouse";
 
-  // Rastreamento multi-touch (pinça de zoom + long-press como botão direito).
+  // Rastreamento multi-touch (pinça de zoom + long-press como botão direito + ignorar dedo do joystick).
   private readonly active_touches = new Map<number, { x: number; y: number }>();
+  private ignored_pointer_id: number | null = null;
   private primary_pointer_id: number | null = null;
   private touch_start_x = 0;
   private touch_start_y = 0;
@@ -69,6 +70,7 @@ export class GridPointer {
     this.on_move = (e) => {
       if (e.pointerType === "touch") {
         this.last_pointer_type = "touch";
+        if (e.pointerId === this.ignored_pointer_id) return;
         if (this.active_touches.has(e.pointerId)) {
           this.active_touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }
@@ -109,6 +111,7 @@ export class GridPointer {
     this.on_down = (e) => {
       if (e.pointerType === "touch") {
         this.last_pointer_type = "touch";
+        if (e.pointerId === this.ignored_pointer_id) return;
         this.active_touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (this.active_touches.size >= 2) {
           clear_long_press();
@@ -161,6 +164,10 @@ export class GridPointer {
 
     this.on_up = (e) => {
       if (e.pointerType === "touch") {
+        if (e.pointerId === this.ignored_pointer_id) {
+          this.active_touches.delete(e.pointerId);
+          return;
+        }
         this.active_touches.delete(e.pointerId);
         if (this.active_touches.size < 2) {
           this.last_pinch_dist = 0;
@@ -245,6 +252,32 @@ export class GridPointer {
 
   was_touch_drag(): boolean {
     return this.last_release_was_drag;
+  }
+
+  /**
+   * Informa qual pointerId está sendo usado pelo joystick virtual móvel
+   * para que o 2º dedo possa tocar e interagir com o mapa simultaneamente!
+   */
+  set_ignored_pointer_id(pointer_id: number | null): void {
+    this.ignored_pointer_id = pointer_id;
+    if (pointer_id !== null) {
+      this.active_touches.delete(pointer_id);
+      if (this.primary_pointer_id === pointer_id) {
+        if (this.long_press_timer !== null) {
+          clearTimeout(this.long_press_timer);
+          this.long_press_timer = null;
+        }
+        this.mouse_down = false;
+        this.pending_click = false;
+        this.pending_release = false;
+        this.touch_moved_far = false;
+        this.primary_pointer_id = null;
+      }
+      if (this.active_touches.size < 2) {
+        this.is_pinching = false;
+        this.last_pinch_dist = 0;
+      }
+    }
   }
 
   get_screen_position(): { x: number; y: number } {

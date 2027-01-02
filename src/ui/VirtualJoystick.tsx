@@ -10,6 +10,7 @@ interface VirtualJoystickProps {
    */
   readonly mode?: "floating_left" | "corner_left";
   readonly on_move: (x: number, z: number, sprint: boolean) => void;
+  readonly on_active_pointer_change?: (pointer_id: number | null) => void;
 }
 
 const MAX_RADIUS = 42;
@@ -33,9 +34,12 @@ export function VirtualJoystick({
   driving = false,
   mode = "floating_left",
   on_move,
+  on_active_pointer_change,
 }: VirtualJoystickProps) {
   const on_move_ref = useRef(on_move);
   on_move_ref.current = on_move;
+  const on_ptr_ref = useRef(on_active_pointer_change);
+  on_ptr_ref.current = on_active_pointer_change;
 
   // Estado do modo floating (metade direita inteira)
   const [floating, set_floating] = useState<FloatingState>({
@@ -67,6 +71,7 @@ export function VirtualJoystick({
     const stop_joystick = () => {
       tracked_id = null;
       engaged = false;
+      on_ptr_ref.current?.(null);
       set_floating((prev) =>
         prev.visible ? { ...prev, visible: false, knob_x: 0, knob_y: 0 } : prev
       );
@@ -77,8 +82,10 @@ export function VirtualJoystick({
       if (e.pointerType !== "touch") return;
       active_touches.add(e.pointerId);
 
-      // 2+ dedos simultâneos = pinça de zoom -> libera joystick imediatamente!
-      if (active_touches.size >= 2) {
+      // Se o joystick JÁ está engatado e um 2º dedo toca na tela, MANTÉM o personagem andando
+      // para o jogador poder andar e clicar/interagir ao mesmo tempo!
+      // Só cancela para pinça de zoom se 2 dedos chegarem antes do joystick engatar.
+      if (active_touches.size >= 2 && !engaged) {
         stop_joystick();
         return;
       }
@@ -103,7 +110,7 @@ export function VirtualJoystick({
 
     const on_move_ev = (e: PointerEvent) => {
       if (e.pointerType !== "touch" || e.pointerId !== tracked_id) return;
-      if (active_touches.size >= 2) {
+      if (active_touches.size >= 2 && !engaged) {
         stop_joystick();
         return;
       }
@@ -115,6 +122,8 @@ export function VirtualJoystick({
       if (!engaged) {
         if (raw_dist < FLOATING_ACTIVATE_DIST) return;
         engaged = true;
+        // Reserva este dedo para o joystick, liberando o 2º dedo para clicar/interagir no mapa!
+        on_ptr_ref.current?.(tracked_id);
       }
 
       // Se o dedo puxar muito além do anel, a base acompanha levemente (sensação floating suave).
@@ -165,6 +174,7 @@ export function VirtualJoystick({
       window.removeEventListener("pointermove", on_move_ev);
       window.removeEventListener("pointerup", on_up);
       window.removeEventListener("pointercancel", on_up);
+      on_ptr_ref.current?.(null);
       on_move_ref.current(0, 0, false);
     };
   }, [mode]);

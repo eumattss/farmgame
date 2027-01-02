@@ -68,6 +68,7 @@ interface HudOverlayProps {
   ) => { x: number; y: number; visible: boolean };
   readonly get_player_world_pos?: () => { x: number; z: number };
   readonly on_virtual_move?: (x: number, z: number, sprint: boolean) => void;
+  readonly on_joystick_pointer_change?: (pointer_id: number | null) => void;
 }
 
 function format_clock(hour: number, minute: number): string {
@@ -104,6 +105,7 @@ export function HudOverlay({
   project_world_to_screen,
   get_player_world_pos,
   on_virtual_move,
+  on_joystick_pointer_change,
 }: HudOverlayProps) {
   const [dev_open, set_dev_open] = useState<boolean>(false);
   const [is_touch_device, set_is_touch_device] = useState<boolean>(() =>
@@ -624,6 +626,7 @@ export function HudOverlay({
             driving={active_vehicle !== null}
             mode={ui.mode === "play" ? "floating_left" : "corner_left"}
             on_move={on_virtual_move}
+            on_active_pointer_change={on_joystick_pointer_change}
           />
         )}
 

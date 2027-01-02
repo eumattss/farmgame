@@ -167,6 +167,7 @@ ui_root.render(
       }
       get_player_world_pos={() => ({ x: player_state.x, z: player_state.z })}
       on_virtual_move={(x, z, sprint) => input.set_virtual_move(x, z, sprint)}
+      on_joystick_pointer_change={(id) => pointer.set_ignored_pointer_id(id)}
     />
   </StrictMode>
 );
