@@ -51,8 +51,11 @@ export class GameWorldRenderer {
   private readonly dust_particles: DustParticles;
   private readonly burst_particles: BurstParticles;
   private readonly resize_handler: () => void;
+  private readonly resize_observer: ResizeObserver | null;
   private readonly project_vec = new THREE.Vector3();
 
+  private last_width = 0;
+  private last_height = 0;
   private elapsed_seconds = 0;
   private dust_cooldown = 0;
 
@@ -88,7 +91,9 @@ export class GameWorldRenderer {
     this.renderer.setPixelRatio(
       Math.min(window.devicePixelRatio, is_mobile_gpu ? 1.25 : 1.5)
     );
-    this.renderer.setSize(width, height);
+    this.renderer.setSize(width, height, false);
+    this.last_width = width;
+    this.last_height = height;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -120,6 +125,15 @@ export class GameWorldRenderer {
 
     this.resize_handler = () => this.on_resize();
     window.addEventListener("resize", this.resize_handler);
+    window.addEventListener("orientationchange", this.resize_handler);
+    document.addEventListener("fullscreenchange", this.resize_handler);
+    window.visualViewport?.addEventListener("resize", this.resize_handler);
+    if (typeof ResizeObserver !== "undefined") {
+      this.resize_observer = new ResizeObserver(() => this.on_resize());
+      this.resize_observer.observe(this.container);
+    } else {
+      this.resize_observer = null;
+    }
   }
 
   get_camera(): THREE.Camera {
@@ -273,6 +287,11 @@ export class GameWorldRenderer {
     alpha = 1
   ): void {
     this.elapsed_seconds += dt;
+    const cur_w = this.container.clientWidth || window.innerWidth;
+    const cur_h = this.container.clientHeight || window.innerHeight;
+    if (cur_w > 0 && cur_h > 0 && (cur_w !== this.last_width || cur_h !== this.last_height)) {
+      this.on_resize();
+    }
 
     this.player_mesh.root.visible = !player_in_vehicle;
     if (!player_in_vehicle) {
@@ -329,13 +348,20 @@ export class GameWorldRenderer {
   private on_resize(): void {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
+    if (width <= 0 || height <= 0) return;
+    this.last_width = width;
+    this.last_height = height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
+    this.renderer.setSize(width, height, false);
   }
 
   dispose(): void {
     window.removeEventListener("resize", this.resize_handler);
+    window.removeEventListener("orientationchange", this.resize_handler);
+    document.removeEventListener("fullscreenchange", this.resize_handler);
+    window.visualViewport?.removeEventListener("resize", this.resize_handler);
+    this.resize_observer?.disconnect();
     this.livestock_view?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {

@@ -608,7 +608,9 @@ export function HudOverlay({
         />
       )}
 
-      {/* Joystick virtual analógico no canto inferior esquerdo (mobile: Modo Jogar e Modo Construção c/ loja fechada) */}
+      {/* Joystick virtual analógico:
+          - Modo Jogar: joystick móvel (floating) em toda a metade direita da tela
+          - Modo Construção (loja recolhida): controle compacto no canto esquerdo */}
       {is_touch_device &&
         on_virtual_move &&
         (ui.mode === "play" || (ui.mode === "build" && !ui.shop_drawer_open)) &&
@@ -620,6 +622,7 @@ export function HudOverlay({
         !ui.pending_demolish && (
           <VirtualJoystick
             driving={active_vehicle !== null}
+            mode={ui.mode === "play" ? "floating_right" : "corner_left"}
             on_move={on_virtual_move}
           />
         )}
@@ -944,41 +947,6 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Seletor compacto de semente acima da Roleta (quando clicado no miolo em Semear) */}
-      {ui.seed_menu_open && ui.mode === "play" && !selected_plot && (
-        <div
-          className="hud-dropdown hud-seed-popover"
-          role="menu"
-          aria-label="Selecionar Semente"
-        >
-          {CROP_IDS.map((cid) => {
-            const def = CROP_CATALOG[cid];
-            const is_current = ui.selected_crop === cid;
-            const is_locked = unlock_stage < def.unlock_stage;
-            return (
-              <button
-                key={cid}
-                type="button"
-                role="menuitem"
-                disabled={is_locked}
-                className={`hud-dropdown-item ${is_current ? "is-selected" : ""} ${
-                  is_locked ? "is-locked" : ""
-                }`}
-                title={is_locked ? get_unlock_requirement_label(def.unlock_stage) : undefined}
-                onClick={() => interaction.select_crop(cid)}
-              >
-                <strong>{def.name}</strong>
-                <span>
-                  {is_locked
-                    ? "Via Missão"
-                    : `$ ${def.seed_cost} · ${Math.floor(def.grow_seconds / 60)}m${String(def.grow_seconds % 60).padStart(2, "0")}`}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       {/* Prompt compacto [E] ao encostar em um veículo ou no Silo da Cooperativa */}
       {ui.mode === "play" &&
         !active_vehicle &&
@@ -1161,11 +1129,13 @@ export function HudOverlay({
           vehicle={active_vehicle}
           implement_levels={implement_levels}
           selected_crop={ui.selected_crop}
+          unlock_stage={unlock_stage}
           seed_menu_open={ui.seed_menu_open}
           on_toggle_implement={(id) => interaction.toggle_tractor_implement(id)}
           on_toggle_harvester_work={() => interaction.toggle_harvester_work()}
           on_disengage={() => interaction.disengage_vehicle_work()}
           on_toggle_seed_menu={() => interaction.toggle_seed_menu()}
+          on_select_crop={(cid) => interaction.select_crop(cid)}
           on_exit_vehicle={() => interaction.request_toggle_vehicle()}
         />
       ) : active_vehicle ? (
@@ -1198,9 +1168,11 @@ export function HudOverlay({
         <RadialActionWheel
           active_tool={ui.farm_tool}
           selected_crop={ui.selected_crop}
+          unlock_stage={unlock_stage}
           seed_menu_open={ui.seed_menu_open}
           on_toggle_tool={(tool) => interaction.toggle_farm_tool(tool)}
           on_toggle_seed_menu={() => interaction.toggle_seed_menu()}
+          on_select_crop={(cid) => interaction.select_crop(cid)}
           on_disengage={() => interaction.set_farm_tool(null)}
         />
       )}

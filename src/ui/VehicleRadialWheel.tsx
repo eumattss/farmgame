@@ -1,276 +1,265 @@
-import { CROP_CATALOG, type CropId } from "../data/crops/crop_catalog";
+import {
+  CROP_CATALOG,
+  CROP_IDS,
+  type CropId,
+} from "../data/crops/crop_catalog";
+import { get_unlock_requirement_label } from "../data/progression/unlock_stages";
 import {
   IMPLEMENT_CATALOG,
   type ImplementKindId,
 } from "../data/vehicles/vehicle_catalog";
 import type { VehicleSnapshot } from "../features/vehicles/vehicle_system";
+import { BuildShopItemIcon } from "./BuildShopIcons";
 
 interface VehicleRadialWheelProps {
   readonly vehicle: VehicleSnapshot;
   readonly implement_levels: Readonly<Record<ImplementKindId, 0 | 1 | 2>>;
   readonly selected_crop: CropId;
+  readonly unlock_stage: number;
   readonly seed_menu_open: boolean;
   readonly on_toggle_implement: (id: ImplementKindId) => void;
   readonly on_toggle_harvester_work: () => void;
   readonly on_disengage: () => void;
   readonly on_toggle_seed_menu: () => void;
+  readonly on_select_crop: (crop_id: CropId) => void;
   readonly on_exit_vehicle: () => void;
 }
 
-const CX = 112;
-const CY = 112;
-const R_OUT = 104;
-const R_IN = 52;
+const CROP_ICON_MAP = {
+  hay: "seed_hay",
+  corn: "seed_corn",
+  wheat: "seed_wheat",
+  soy: "seed_soy",
+} as const;
 
-const TRACTOR_SLICES: readonly {
-  readonly id: ImplementKindId;
-  readonly key: string;
-  readonly label: string;
-  readonly start_deg: number;
-  readonly end_deg: number;
-}[] = [
-  { id: "plow_impl", key: "1", label: "Arado", start_deg: 180, end_deg: 120 },
-  { id: "seeder_impl", key: "2", label: "Semear", start_deg: 120, end_deg: 60 },
-  { id: "sprayer_impl", key: "3", label: "Adubar", start_deg: 60, end_deg: 0 },
-];
-
-function polar(cx: number, cy: number, r: number, deg: number): { x: number; y: number } {
-  const rad = (deg * Math.PI) / 180;
-  return { x: cx + Math.cos(rad) * r, y: cy - Math.sin(rad) * r };
-}
-
-function build_sector_path(start_deg: number, end_deg: number): string {
-  const p1 = polar(CX, CY, R_OUT, start_deg);
-  const p2 = polar(CX, CY, R_OUT, end_deg);
-  const p3 = polar(CX, CY, R_IN, end_deg);
-  const p4 = polar(CX, CY, R_IN, start_deg);
-  const large_arc = Math.abs(start_deg - end_deg) > 180 ? 1 : 0;
-  return [
-    `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
-    `A ${R_OUT} ${R_OUT} 0 ${large_arc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
-    `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
-    `A ${R_IN} ${R_IN} 0 ${large_arc} 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
-    "Z",
-  ].join(" ");
-}
-
-function VehicleActionIcon({
+function VehicleGlyph({
   kind,
   active,
 }: {
   readonly kind: ImplementKindId | "harvest";
   readonly active: boolean;
 }) {
-  const stroke = active ? "#ffffff" : "#4a3520";
+  const stroke = active ? "#ffffff" : "#4a3017";
   if (kind === "plow_impl") {
     return (
-      <g stroke={stroke} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <line x1="-6" y1="6" x2="4" y2="-4" />
-        <path d="M 1 -6 L 8 -1 L 5 2" />
-      </g>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <line x1="6" y1="18" x2="16" y2="8" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" />
+        <path d="M13 6L20 11L17 14" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     );
   }
   if (kind === "seeder_impl") {
     return (
-      <g stroke={stroke} strokeWidth="1.9" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M 0 6 L 0 -1" />
-        <path d="M 0 0 C -6 -1 -7 -6 -2 -7 C 0 -4 0 -1 0 0 Z" />
-        <path d="M 0 2 C 6 1 7 -5 2 -6 C 0 -3 0 0 0 2 Z" />
-      </g>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 19V11" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M12 12C6 11 5 6 10 5C12 8 12 11 12 12Z" stroke={stroke} strokeWidth="2.1" strokeLinejoin="round" />
+        <path d="M12 14C18 13 19 7 14 6C12 9 12 12 12 14Z" stroke={stroke} strokeWidth="2.1" strokeLinejoin="round" />
+      </svg>
     );
   }
   if (kind === "sprayer_impl") {
     return (
-      <g stroke={stroke} strokeWidth="1.9" fill="none" strokeLinecap="round">
-        <path d="M -8 -2 H 8" />
-        <path d="M -5 -2 V 4 M 0 -2 V 5 M 5 -2 V 4" />
-      </g>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 10H20" stroke={stroke} strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M7 10V16M12 10V17M17 10V16" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
+      </svg>
     );
   }
   return (
-    <g stroke={stroke} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="-7" y1="5" x2="-1" y2="0" />
-      <path d="M -1 0 C 5 -2 7 -6 2 -8 C -2 -9 -6 -6 -5 -2" />
-    </g>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <line x1="6" y1="18" x2="11" y2="13" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" />
+      <path d="M11 13C17 10 19 6 14 4C10 3 6 6 7 10" stroke={stroke} strokeWidth="2.3" strokeLinecap="round" />
+    </svg>
   );
 }
 
 /**
- * Roleta Semicircular (Meia-Lua) para veículos com ação (Trator e Colheitadeira):
- * ativa e desativa o implemento/corte ao passar sobre a lavoura, no mesmo padrão da Roleta a pé.
+ * Barra horizontal reta de ações para veículos (Trator e Colheitadeira),
+ * no mesmo padrão limpo da barra a pé com dropup de semente na Semeadeira.
  */
 export function VehicleRadialWheel({
   vehicle,
   implement_levels,
   selected_crop,
+  unlock_stage,
   seed_menu_open,
   on_toggle_implement,
   on_toggle_harvester_work,
   on_disengage,
   on_toggle_seed_menu,
+  on_select_crop,
   on_exit_vehicle,
 }: VehicleRadialWheelProps) {
   const is_tractor = vehicle.kind === "tractor";
   const crop_def = CROP_CATALOG[selected_crop];
+  const plow_owned = implement_levels.plow_impl > 0;
+  const seeder_owned = implement_levels.seeder_impl > 0;
+  const sprayer_owned = implement_levels.sprayer_impl > 0;
+
+  const plow_active =
+    is_tractor && vehicle.work_engaged && vehicle.attached_implement === "plow_impl";
   const seeder_active =
-    is_tractor &&
-    vehicle.work_engaged &&
-    vehicle.attached_implement === "seeder_impl";
+    is_tractor && vehicle.work_engaged && vehicle.attached_implement === "seeder_impl";
+  const sprayer_active =
+    is_tractor && vehicle.work_engaged && vehicle.attached_implement === "sprayer_impl";
 
   return (
-    <div
-      className="radial-wheel-wrap vehicle-wheel-wrap"
-      role="toolbar"
-      aria-label="Roleta do Veículo"
-    >
-      <svg
-        className="radial-wheel-svg"
-        viewBox="0 0 232 116"
-        width="232"
-        height="116"
-      >
-        <path
-          d={`M ${CX + 4 - (R_OUT + 6)} ${CY + 4} A ${R_OUT + 6} ${R_OUT + 6} 0 0 1 ${CX + 4 + (R_OUT + 6)} ${CY + 4} Z`}
-          className="radial-wood-rim"
-        />
-        <g transform="translate(4, 4)">
-        {is_tractor ? (
-          TRACTOR_SLICES.map((slice) => {
-            const owned = implement_levels[slice.id] > 0;
-            const is_active =
-              owned &&
-              vehicle.work_engaged &&
-              vehicle.attached_implement === slice.id;
-            const mid_deg = (slice.start_deg + slice.end_deg) * 0.5;
-            const icon_pos = polar(CX, CY, (R_OUT + R_IN) * 0.5 + 3, mid_deg);
-            const key_pos = polar(CX, CY, R_IN + 12, mid_deg);
-            const theme_cls =
-              slice.id === "plow_impl"
-                ? "slice-prepare"
-                : slice.id === "seeder_impl"
-                  ? "slice-plant"
-                  : "slice-fertilize";
+    <div className="action-dock-bar is-vehicle" role="toolbar" aria-label="Ações do Veículo">
+      {is_tractor ? (
+        <>
+          <button
+            type="button"
+            className={`action-dock-btn is-prepare ${plow_active ? "is-active" : ""} ${
+              plow_owned ? "" : "is-disabled"
+            }`}
+            aria-pressed={plow_active}
+            onClick={() => on_toggle_implement("plow_impl")}
+            title={
+              plow_owned
+                ? `${IMPLEMENT_CATALOG.plow_impl.name} Nv.${implement_levels.plow_impl} (1)`
+                : "Compre Arado na Loja → Frota"
+            }
+          >
+            <span className="action-dock-key">1</span>
+            <VehicleGlyph kind="plow_impl" active={plow_active} />
+            <span className="action-dock-label">Arado</span>
+          </button>
 
-            return (
-              <g
-                key={slice.id}
-                className={`radial-slice ${theme_cls} ${is_active ? "is-active" : ""} ${
-                  owned ? "" : "is-disabled"
-                }`}
-                role="button"
-                tabIndex={-1}
-                aria-label={`${slice.key} ${slice.label}`}
-                aria-pressed={is_active}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => on_toggle_implement(slice.id)}
+          <div className="action-dock-plant-wrap">
+            {seed_menu_open && (
+              <div
+                className="action-seed-dropup"
+                role="menu"
+                aria-label="Lista de Plantio"
               >
-                <path
-                  d={build_sector_path(slice.start_deg, slice.end_deg)}
-                  className="radial-slice-bg"
-                />
-                <g
-                  transform={`translate(${icon_pos.x.toFixed(1)}, ${(icon_pos.y - 2).toFixed(1)})`}
-                >
-                  <VehicleActionIcon kind={slice.id} active={is_active} />
-                </g>
-                <text
-                  x={key_pos.x}
-                  y={key_pos.y + 3}
-                  textAnchor="middle"
-                  className="radial-slice-key"
-                >
-                  {slice.key}
-                </text>
-              </g>
-            );
-          })
-        ) : (
-          <g
-            className={`radial-slice slice-harvest ${vehicle.work_engaged ? "is-active" : ""}`}
-            role="button"
-            tabIndex={-1}
-            aria-label="1 Colher"
-            aria-pressed={vehicle.work_engaged}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={on_toggle_harvester_work}
-          >
-            <path
-              d={build_sector_path(180, 0)}
-              className="radial-slice-bg"
-            />
-            <g transform="translate(112, 32)">
-              <VehicleActionIcon kind="harvest" active={vehicle.work_engaged} />
-            </g>
-            <text
-              x="112"
-              y="52"
-              textAnchor="middle"
-              className="radial-slice-key"
-            >
-              {vehicle.work_engaged ? "1 · Colhendo" : "1 · Ligar Corte"}
-            </text>
-          </g>
-        )}
+                {CROP_IDS.map((cid) => {
+                  const def = CROP_CATALOG[cid];
+                  const is_current = selected_crop === cid;
+                  const is_locked = unlock_stage < def.unlock_stage;
+                  const mins = Math.floor(def.grow_seconds / 60);
+                  const secs = String(def.grow_seconds % 60).padStart(2, "0");
+                  return (
+                    <button
+                      key={cid}
+                      type="button"
+                      role="menuitem"
+                      disabled={is_locked}
+                      className={`action-seed-option ${is_current ? "is-selected" : ""} ${
+                        is_locked ? "is-locked" : ""
+                      }`}
+                      title={
+                        is_locked
+                          ? get_unlock_requirement_label(def.unlock_stage)
+                          : `Semear ${def.name}`
+                      }
+                      onClick={() => {
+                        on_select_crop(cid);
+                        if (seeder_owned && !seeder_active) {
+                          on_toggle_implement("seeder_impl");
+                        }
+                      }}
+                    >
+                      <BuildShopItemIcon icon_id={CROP_ICON_MAP[cid]} size={24} />
+                      <div className="action-seed-option-text">
+                        <strong>{def.name}</strong>
+                        <small>
+                          {is_locked ? "Via Missão" : `$ ${def.seed_cost} · ${mins}m${secs}`}
+                        </small>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-        <path
-          d={`M ${CX - R_IN} ${CY} A ${R_IN} ${R_IN} 0 0 1 ${CX + R_IN} ${CY} Z`}
-          className="radial-hub-svg-bg"
-        />
-        </g>
-      </svg>
+            <div className={`action-dock-split ${seeder_active ? "is-active" : ""}`}>
+              <button
+                type="button"
+                className={`action-dock-btn is-plant ${seeder_active ? "is-active" : ""} ${
+                  seeder_owned ? "" : "is-disabled"
+                }`}
+                aria-pressed={seeder_active}
+                onClick={() => on_toggle_implement("seeder_impl")}
+                title={
+                  seeder_owned
+                    ? `${IMPLEMENT_CATALOG.seeder_impl.name} Nv.${implement_levels.seeder_impl} (2)`
+                    : "Compre Semeadeira na Loja → Frota"
+                }
+              >
+                <span className="action-dock-key">2</span>
+                <VehicleGlyph kind="seeder_impl" active={seeder_active} />
+                <span className="action-dock-label">Semear</span>
+              </button>
 
-      <div className="radial-hub-content">
-        {seeder_active ? (
+              <button
+                type="button"
+                className={`action-seed-trigger ${seed_menu_open ? "is-open" : ""} ${
+                  seeder_active ? "is-active" : ""
+                }`}
+                aria-expanded={seed_menu_open}
+                aria-haspopup="menu"
+                onClick={on_toggle_seed_menu}
+                title="Escolher cultura"
+              >
+                <span className="action-seed-trigger-name">{crop_def.name}</span>
+                <span className="action-seed-trigger-caret" aria-hidden="true">
+                  {seed_menu_open ? "▾" : "▴"}
+                </span>
+              </button>
+            </div>
+          </div>
+
           <button
             type="button"
-            className={`radial-hub-seed-btn ${seed_menu_open ? "is-open" : ""}`}
-            title="Escolher semente"
-            onClick={on_toggle_seed_menu}
+            className={`action-dock-btn is-fertilize ${sprayer_active ? "is-active" : ""} ${
+              sprayer_owned ? "" : "is-disabled"
+            }`}
+            aria-pressed={sprayer_active}
+            onClick={() => on_toggle_implement("sprayer_impl")}
+            title={
+              sprayer_owned
+                ? `${IMPLEMENT_CATALOG.sprayer_impl.name} Nv.${implement_levels.sprayer_impl} (3)`
+                : "Compre Pulverizador na Loja → Frota"
+            }
           >
-            <strong>{crop_def.name} ▾</strong>
-            <small>$ {crop_def.seed_cost}</small>
+            <span className="action-dock-key">3</span>
+            <VehicleGlyph kind="sprayer_impl" active={sprayer_active} />
+            <span className="action-dock-label">Adubar</span>
           </button>
-        ) : is_tractor ? (
-          <button
-            type="button"
-            className="radial-hub-status-btn"
-            onClick={on_disengage}
-            title={vehicle.work_engaged ? "Desligar implemento" : "Escolha 1–3"}
-          >
-            <strong>
-              {vehicle.work_engaged
-                ? TRACTOR_SLICES.find((s) => s.id === vehicle.attached_implement)
-                    ?.label ?? "Ativo"
-                : "Trânsito"}
-            </strong>
-            <small>
-              {vehicle.work_engaged && vehicle.attached_implement
-                ? `Nv.${implement_levels[vehicle.attached_implement]} · ${
-                    implement_levels[vehicle.attached_implement] >= 2
-                      ? IMPLEMENT_CATALOG[vehicle.attached_implement].work_width_lv2
-                      : IMPLEMENT_CATALOG[vehicle.attached_implement].work_width
-                  }m`
-                : "1–3"}
-            </small>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="radial-hub-status-btn"
-            onClick={on_toggle_harvester_work}
-            title="Ligar ou desligar plataforma de corte"
-          >
-            <strong>{vehicle.work_engaged ? "Cortando" : "Trânsito"}</strong>
-            <small>
-              Nv.{vehicle.level} · {vehicle.work_width} linhas
-            </small>
-          </button>
-        )}
-      </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          className={`action-dock-btn is-harvest is-wide ${
+            vehicle.work_engaged ? "is-active" : ""
+          }`}
+          aria-pressed={vehicle.work_engaged}
+          onClick={on_toggle_harvester_work}
+          title="Ligar/Desligar corte (1)"
+        >
+          <span className="action-dock-key">1</span>
+          <VehicleGlyph kind="harvest" active={vehicle.work_engaged} />
+          <span className="action-dock-label">
+            {vehicle.work_engaged ? "Colhendo" : "Ligar Corte"}
+          </span>
+        </button>
+      )}
+
+      {vehicle.work_engaged && (
+        <button
+          type="button"
+          className="action-dock-free-btn"
+          onClick={on_disengage}
+          title="Desligar implemento"
+          aria-label="Desligar implemento"
+        >
+          ×
+        </button>
+      )}
 
       <button
         type="button"
-        className="vehicle-exit-pill"
+        className="action-dock-exit-btn"
         onClick={on_exit_vehicle}
         title="Sair do veículo (E)"
       >

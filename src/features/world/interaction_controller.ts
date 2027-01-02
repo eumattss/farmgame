@@ -1378,7 +1378,11 @@ export class InteractionController {
     const released = this.pointer.consume_release();
 
     if (this.mode === "play") {
-      this.update_play_mode(player, hovered, clicked, right_clicked);
+      // No mobile, toque só dispara ação ao soltar sem arrastar (evita clique fantasma ao usar o joystick móvel!).
+      const play_clicked = this.pointer.is_touch_input()
+        ? released && !this.pointer.was_touch_drag()
+        : clicked;
+      this.update_play_mode(player, hovered, play_clicked, right_clicked);
     } else {
       this.update_build_mode(hovered, clicked, right_clicked, released);
     }

@@ -107,10 +107,24 @@ let was_heavy_vehicle = false;
 let saved_play_zoom = 1;
 let saved_foot_zoom = 1;
 
+const is_touch_viewport =
+  typeof window !== "undefined" &&
+  (window.matchMedia?.("(pointer: coarse)").matches ||
+    "ontouchstart" in window);
+
+const ACTIVE_CAMERA_CONFIG = is_touch_viewport
+  ? {
+      ...DEFAULT_CAMERA_CONFIG,
+      // No mobile mantém o personagem sempre bem centralizado na câmera ao andar.
+      look_ahead_distance: 0.2,
+      follow_smoothing: 11.0,
+    }
+  : DEFAULT_CAMERA_CONFIG;
+
 const camera_rig = create_camera_rig_state(
   player_state.x,
   player_state.z,
-  DEFAULT_CAMERA_CONFIG
+  ACTIVE_CAMERA_CONFIG
 );
 
 const world_bounds = {
@@ -175,7 +189,7 @@ function frame(now: number): void {
 
   const zoom_steps = input.consume_zoom_steps();
   if (zoom_steps !== 0) {
-    apply_camera_zoom_delta(camera_rig, zoom_steps, DEFAULT_CAMERA_CONFIG);
+    apply_camera_zoom_delta(camera_rig, zoom_steps, ACTIVE_CAMERA_CONFIG);
   }
 
   while (accumulator >= fixed_step) {
@@ -301,7 +315,7 @@ function frame(now: number): void {
     render_player_state.vz,
     DEFAULT_PLAYER_CONFIG.max_speed,
     frame_delta,
-    DEFAULT_CAMERA_CONFIG
+    ACTIVE_CAMERA_CONFIG
   );
 
   const time_snapshot = context.time_system.get_snapshot();

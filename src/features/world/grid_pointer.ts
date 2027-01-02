@@ -34,6 +34,8 @@ export class GridPointer {
   private primary_pointer_id: number | null = null;
   private touch_start_x = 0;
   private touch_start_y = 0;
+  private touch_moved_far = false;
+  private last_release_was_drag = false;
   private is_pinching = false;
   private last_pinch_dist = 0;
   private long_press_timer: ReturnType<typeof setTimeout> | null = null;
@@ -93,6 +95,7 @@ export class GridPointer {
           Math.hypot(e.clientX - this.touch_start_x, e.clientY - this.touch_start_y) >
           12
         ) {
+          this.touch_moved_far = true;
           clear_long_press();
         }
       }
@@ -122,10 +125,13 @@ export class GridPointer {
 
         this.primary_pointer_id = e.pointerId;
         this.is_pinching = false;
+        this.touch_moved_far = false;
         this.touch_start_x = e.clientX;
         this.touch_start_y = e.clientY;
         update_coords(e.clientX, e.clientY);
         this.mouse_down = true;
+        // Na metade direita da tela o joystick móvel pode assumir arrastes; adia clique curto p/ pointerup
+        // ou dispara normalmente no on_down se na metade esquerda.
         this.pending_click = true;
 
         // Segurar o dedo ~420ms sem arrastar equivale ao botão direito (Pin 3D do Campo/Silo).
@@ -161,10 +167,12 @@ export class GridPointer {
         }
         if (e.pointerId === this.primary_pointer_id) {
           clear_long_press();
+          this.last_release_was_drag = this.touch_moved_far;
           if (this.mouse_down && !this.is_pinching) {
             this.pending_release = true;
           }
           this.mouse_down = false;
+          this.touch_moved_far = false;
           this.primary_pointer_id = null;
         }
         if (this.active_touches.size === 0) {
@@ -233,6 +241,10 @@ export class GridPointer {
 
   is_touch_input(): boolean {
     return this.last_pointer_type === "touch";
+  }
+
+  was_touch_drag(): boolean {
+    return this.last_release_was_drag;
   }
 
   get_screen_position(): { x: number; y: number } {
