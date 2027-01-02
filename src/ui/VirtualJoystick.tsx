@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 interface VirtualJoystickProps {
   readonly driving?: boolean;
   /**
-   * - "floating_right" (padrão no Modo Jogar): ativa em qualquer ponto livre da metade direita da tela,
+   * - "floating_left" (padrão no Modo Jogar): ativa em qualquer ponto livre da metade esquerda da tela,
    *   aparece onde o dedo encostou e some ao soltar (sem bloquear botões do HUD nem toques curtos!).
    * - "corner_left" (Modo Construção): controle compacto fixo no canto inferior esquerdo para navegar
    *   enquanto toca na tela para marcar áreas ou posicionar construções.
    */
-  readonly mode?: "floating_right" | "corner_left";
+  readonly mode?: "floating_left" | "corner_left";
   readonly on_move: (x: number, z: number, sprint: boolean) => void;
 }
 
@@ -31,7 +31,7 @@ interface FloatingState {
  */
 export function VirtualJoystick({
   driving = false,
-  mode = "floating_right",
+  mode = "floating_left",
   on_move,
 }: VirtualJoystickProps) {
   const on_move_ref = useRef(on_move);
@@ -56,7 +56,7 @@ export function VirtualJoystick({
   }>({ x: 0, y: 0, active: false });
 
   useEffect(() => {
-    if (mode !== "floating_right") return;
+    if (mode !== "floating_left") return;
 
     const active_touches = new Set<number>();
     let tracked_id: number | null = null;
@@ -92,8 +92,8 @@ export function VirtualJoystick({
         (target instanceof HTMLElement && target.id === "app-canvas");
       if (!hit_canvas) return;
 
-      // Toda a parte direita da tela (x >= 50%).
-      if (e.clientX < window.innerWidth * 0.5) return;
+      // Toda a parte esquerda da tela (x <= 50%).
+      if (e.clientX > window.innerWidth * 0.5) return;
 
       tracked_id = e.pointerId;
       origin_x = e.clientX;
@@ -169,7 +169,7 @@ export function VirtualJoystick({
     };
   }, [mode]);
 
-  if (mode === "floating_right") {
+  if (mode === "floating_left") {
     if (!floating.visible) return null;
     return (
       <div

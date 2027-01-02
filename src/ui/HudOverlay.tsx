@@ -609,7 +609,7 @@ export function HudOverlay({
       )}
 
       {/* Joystick virtual analógico:
-          - Modo Jogar: joystick móvel (floating) em toda a metade direita da tela
+          - Modo Jogar: joystick móvel (floating) em toda a metade esquerda da tela
           - Modo Construção (loja recolhida): controle compacto no canto esquerdo */}
       {is_touch_device &&
         on_virtual_move &&
@@ -622,7 +622,7 @@ export function HudOverlay({
         !ui.pending_demolish && (
           <VirtualJoystick
             driving={active_vehicle !== null}
-            mode={ui.mode === "play" ? "floating_right" : "corner_left"}
+            mode={ui.mode === "play" ? "floating_left" : "corner_left"}
             on_move={on_virtual_move}
           />
         )}
